@@ -26,5 +26,5 @@ tar -xf doom-wad-shareware_1.9.fixed.orig.tar
 ### Run
 ```
 cd dmr
-cargo run -- -iwad doom-wad-shareware-1.9.fixed/doom1.wad
+cargo run -- --iwad doom-wad-shareware-1.9.fixed/doom1.wad
 ```
