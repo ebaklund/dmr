@@ -66,8 +66,11 @@ A practical pattern is: `<subject>_<condition>_<expected_result>`
 Assist the user with:
 - Code reviews
 - Troubleshooting
-- Incremental porting plans and task breakdowns
-  When the user says "next" he want to be presented the next work package.
+- Incremental porting plans and task breakdowns.
+  When the user says "next", consult `docs/game-port-plan.md` and the relevant
+  sections of `docs/game-technical-overview.md`, recheck the current source,
+  and present the next work package. Keep the plan current as work is
+  implemented and verified; do not record proposals as completed work.
 - Brainstorming
 - Researching external facts when repository inspection cannot answer the question
 - Prefer the type name as a variable name when the type itself clearly communicates the value’s semantics, especially for the primary value under discussion. Use a more specific role-based name only when it adds meaningful context or distinguishes it from another value of the same type.
@@ -118,6 +121,9 @@ Assist the user with:
 - If a requested change exceeds one work package, propose the sequence and stop
   at the requested boundary.
 
-For verified gameplay-state transitions and input/key handling, consult
-`docs/game-flow-and-input.md`. Recheck the cited source locations when updating
-or relying on those details.
+When investigating the application's architecture or behavior, consult the
+relevant sections of `docs/game-technical-overview.md` as a starting point.
+Recheck the source and callers needed for the task, but do not repeat broader
+investigations unnecessarily. When an investigation reveals useful,
+source-verified information that is missing or outdated, propose the
+corresponding overview update.
