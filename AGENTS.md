@@ -28,7 +28,7 @@ A work package is one focused, independently reviewable step toward replacing C
 code with Rust. Each package should change one function or one closely related
 piece of behavior, preserve existing behavior, and have a clear way to verify
 correctness.
-
+When the user arsk for a work package, the following rules must be followed.
 - Aim for 1–50 changed lines per package. Count implementation changes; list
   necessary tests, declarations, or integration edits separately.
 - Start by identifying the C function, its callers, relevant shared state, and
@@ -42,6 +42,19 @@ correctness.
 - Stop at the requested implementation or review boundary.
 - The work steps shall be presented by you as cut-and-paste ready code snipped with information on where they should be pasted (file and line number)
 
+## Testing
+Good test names should describe the behavior being verified, not repeat implementation details or use generic words like “works” or “test”.
+A practical pattern is: `<subject>_<condition>_<expected_result>`
+- Design tests in dependency order. Establish and test idiomatic construction or initialization first; then test state-reset operations; then test operations that depend on that initialized state. Avoid manually constructing internal state when the public constructor should establish it.
+- Use descriptive snake_case names, since Rust test functions are identifiers.
+- Name the observable behavior and important condition; avoid vague names such as test_new, works, or check_bounds.
+- Prefer a positive description of the expected result, not an implementation recipe such as clear_then_add_points_tracks_bounds.
+- Don’t encode every assertion in the name. A test can check several closely related properties of one behavior.
+- Keep names concise enough to scan, but specific enough to distinguish nearby cases.
+- For edge cases, include the meaningful condition, such as adding_a_point_outside_current_bounds_expands_bounds.
+- Avoid redundant test_ prefixes: #[test] already marks the item as a test.
+- In each test, establish preconditions using the simplest public API that guarantees them. Do not call a previously tested operation redundantly when construction or existing state already provides the required precondition; test only the behavior named by the test.
+
 ## Agent responsibilities
 
 Assist the user with:
@@ -50,6 +63,7 @@ Assist the user with:
 - Incremental porting plans and task breakdowns
 - Brainstorming
 - Researching external facts when repository inspection cannot answer the question
+- Prefer the type name as a variable name when the type itself clearly communicates the value’s semantics, especially for the primary value under discussion. Use a more specific role-based name only when it adds meaningful context or distinguishes it from another value of the same type.
 
 ### Code reviews
 
@@ -67,6 +81,8 @@ Assist the user with:
 - Use external research when the question depends on upstream behavior or facts
   not available in the repository. Clearly distinguish verified facts from
   assumptions.
+- Do the investigation needed to answer the question using the available
+  repository, or the internet, before asking the user to verify or investigate. If the evidence is incomplete, state what you checked and what specifically remains unknown; ask the user only for information that is genuinely unavailable or necessary to proceed.
 
 ### Changes and validation
 
