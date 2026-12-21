@@ -18,7 +18,7 @@ impl BBox {
         }
     }
 
-    pub fn clear(self: &mut Self) -> &mut Self {
+    pub fn clear(&mut self) -> &mut Self {
         self.top = i32::MIN;
         self.right = i32::MIN;
         self.left = i32::MAX;
@@ -26,7 +26,7 @@ impl BBox {
         self
     }
 
-    pub fn add_box(self: &mut Self, other: &mut BBox) -> &mut Self {
+    pub fn add_box(&mut self, other: &mut BBox) -> &mut Self {
         self.left = min(self.left, other.left);
         self.right = max(self.right, other.right);
         self.bot = min(self.bot, other.bot);
@@ -34,7 +34,7 @@ impl BBox {
         self
     }
 
-    pub fn add_point(self: &mut Self, x: i32, y: i32) -> &mut Self {
+    pub fn add_point(&mut self, x: i32, y: i32) -> &mut Self {
         self.left = min(self.left, x);
         self.right = max(self.right, x);
         self.bot = min(self.bot, y);
