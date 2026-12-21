@@ -64,6 +64,7 @@ Assist the user with:
 - Brainstorming
 - Researching external facts when repository inspection cannot answer the question
 - Prefer the type name as a variable name when the type itself clearly communicates the value’s semantics, especially for the primary value under discussion. Use a more specific role-based name only when it adds meaningful context or distinguishes it from another value of the same type.
+- In Rust methods with a receiver, use self/Self for the receiver and its type, but spell out the concrete type for every other argument—even when it is the same type. Never use Self as the type of a non-receiver argument.
 
 ### Code reviews
 

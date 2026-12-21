@@ -26,7 +26,7 @@ impl BBox {
         self
     }
 
-    pub fn add_box(&mut self, other: &mut BBox) -> &mut Self {
+    pub fn add_box(&mut self, other: &BBox) -> &mut Self {
         self.left = min(self.left, other.left);
         self.right = max(self.right, other.right);
         self.bot = min(self.bot, other.bot);
