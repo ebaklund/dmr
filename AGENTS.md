@@ -95,10 +95,12 @@ Assist the user with:
 - Preserve existing behavior unless the user requests a behavior change.
 - Reuse existing definitions when they represent the same concept. Do not
   duplicate constants or change their types merely for convenience.
-- Before proposing a custom implementation, check the project, its existing
-  dependencies, and the standard library for suitable alternatives. Prefer
-  reuse when it meets the requirements, and explain any necessary adaptation
-  or reason for implementing the functionality ourselves.
+- Before proposing a solution, identify the capability needed, not just a
+  mechanism that could provide it. Check the project, existing dependencies,
+  and standard library for suitable abstractions; also investigate established
+  domain-specific libraries when they may offer a better fit. Compare relevant
+  alternatives for suitability, compatibility, complexity, and dependency cost.
+  Explain why a custom or lower-level solution is preferable when proposing one.
 - Before proposing or reviewing changes, recheck the current project files.
   Verify that snippets, paths, declarations, imports, call sites, and validation
   commands agree with the existing and proposed structure. Do not assume that

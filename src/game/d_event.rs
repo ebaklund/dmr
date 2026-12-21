@@ -37,10 +37,13 @@ pub extern "C" fn D_PopEvent() -> *const Event {
 }
 
 #[cfg(test)]
+#[cfg(test)]
 mod tests {
     use super::{D_PopEvent, D_PostEvent, Event};
+    use serial_test::serial;
 
     #[test]
+    #[serial(event_queue)]
     fn posted_events_are_delivered_in_order() {
         let first_event = Event::default();
         let mut second_event = Event::default();
@@ -57,6 +60,27 @@ mod tests {
         assert!(!event.is_null());
         assert_eq!(unsafe { (*event)._data }, second_event._data);
 
+        assert!(D_PopEvent().is_null());
+    }
+
+    #[test]
+    #[serial(event_queue)]
+    fn event_queue_at_capacity_hides_pending_events() {
+        let event = Event::default();
+
+        for _ in 0..64 {
+            D_PostEvent(&event);
+        }
+
+        assert!(D_PopEvent().is_null());
+
+        let mut next_event = Event::default();
+        next_event._data[1] = 1;
+        D_PostEvent(&next_event);
+
+        let event = D_PopEvent();
+        assert!(!event.is_null());
+        assert_eq!(unsafe { (*event)._data }, next_event._data);
         assert!(D_PopEvent().is_null());
     }
 }
