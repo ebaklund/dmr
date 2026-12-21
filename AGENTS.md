@@ -65,6 +65,7 @@ Assist the user with:
 - Code reviews
 - Troubleshooting
 - Incremental porting plans and task breakdowns
+  When the user says "next" he want to be presented the next work package.
 - Brainstorming
 - Researching external facts when repository inspection cannot answer the question
 - Prefer the type name as a variable name when the type itself clearly communicates the value’s semantics, especially for the primary value under discussion. Use a more specific role-based name only when it adds meaningful context or distinguishes it from another value of the same type.
@@ -92,10 +93,20 @@ Assist the user with:
 ### Changes and validation
 
 - Preserve existing behavior unless the user requests a behavior change.
+- Reuse existing definitions when they represent the same concept. Do not
+  duplicate constants or change their types merely for convenience.
+- Before proposing a custom implementation, check the project, its existing
+  dependencies, and the standard library for suitable alternatives. Prefer
+  reuse when it meets the requirements, and explain any necessary adaptation
+  or reason for implementing the functionality ourselves.
 - Before proposing or reviewing changes, recheck the current project files.
   Verify that snippets, paths, declarations, imports, call sites, and validation
   commands agree with the existing and proposed structure. Do not assume that
   previously inspected files are unchanged.
+- When revising part of an earlier proposal, use the current files as the
+  baseline and include any missing dependencies that are within scope. If a
+  dependency requires work outside the requested scope, propose it as a
+  separate, earlier work package instead of silently expanding the task.
 - Do not overwrite or revert user changes.
 - Do not commit, push, or create branches unless the user explicitly asks.
 - Run focused tests or builds when available. State what was run and report

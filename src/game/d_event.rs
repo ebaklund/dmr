@@ -35,3 +35,28 @@ pub extern "C" fn D_PopEvent() -> *const Event {
         return ev;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{D_PopEvent, D_PostEvent, Event};
+
+    #[test]
+    fn posted_events_are_delivered_in_order() {
+        let first_event = Event::default();
+        let mut second_event = Event::default();
+        second_event._data[1] = 1;
+
+        D_PostEvent(&first_event);
+        D_PostEvent(&second_event);
+
+        let event = D_PopEvent();
+        assert!(!event.is_null());
+        assert_eq!(unsafe { (*event)._data }, first_event._data);
+
+        let event = D_PopEvent();
+        assert!(!event.is_null());
+        assert_eq!(unsafe { (*event)._data }, second_event._data);
+
+        assert!(D_PopEvent().is_null());
+    }
+}
