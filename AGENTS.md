@@ -44,7 +44,9 @@ When the user arsk for a work package, the following rules must be followed.
 - If a task cannot fit safely in one package, propose an ordered sequence of
   smaller packages. Do not combine unrelated cleanup or refactoring.
 - Stop at the requested implementation or review boundary.
-- The work steps shall be presented by you as cut-and-paste ready code snipped with information on where they should be pasted (file and line number)
+- The work steps shall be presented by you as cut-and-paste ready code snipped with information on where they should be pasted (file and line number).
+The snippets must be presented in descending order according to line number.
+Never says that something should be included; show insead explicitly the snippet to include. 
 
 ## Testing
 Good test names should describe the behavior being verified, not repeat implementation details or use generic words like “works” or “test”.

@@ -19,7 +19,9 @@ When investigating a behavior, trace:
 ## Source map and architecture boundary
 
 - Rust application entry and C startup call: `src/app/app.rs`, `src/game/d_game.rs`.
-- C build configuration: build.rs. It compiles C files from dmc/src, dmc/src/doom, dmc/opl, dmc/pcsound, and dmc/textscreen, then links the resulting static library with Rust.
+- C build configuration: `build.rs` compiles C files from `dmc/src`,
+  `dmc/src/doom`, `dmc/opl`, and `dmc/pcsound`. It also adds
+  `dmc/textscreen` as an include directory.
 - Legacy game loop and event dispatch: `dmc/src/doom/d_main.c`.
 - Core state and deferred-action declarations: `dmc/src/doom/doomdef.h`.
 - Gameplay actions, command building, event responder, and ticker: `dmc/src/doom/g_game.c`.
@@ -39,9 +41,9 @@ The `gamestate_t` enum in `dmc/src/doom/doomdef.h` contains four core states:
 
 | State | Role |
 |---|---|
-| `GS_LEVEL` | Active level; gameplay, HUD/status bar, and optional automap. |
+| `GS_LEVEL` | Active level, including gameplay demo playback; HUD/status bar and optional automap. |
 | `GS_INTERMISSION` | Completion tally and next-map presentation. |
-| `GS_FINALE` | Finale text, art, or cast sequence. |
+| `GS_FINALE` | Finale text and artwork. |
 | `GS_DEMOSCREEN` | Title/help/credit pages in the attract sequence. |
 
 Do not conflate these with:
@@ -51,18 +53,20 @@ Do not conflate these with:
 - **Automap state** (`automapactive` and related map controls): a mode within level play.
 - **Pause state** (`paused` and pause command): a flag affecting simulation/sound, not a `gamestate_t`.
 - **Intermission substate**: tally/map-show phases managed inside `wi_stuff.c`.
-- **Finale substate**: text/art/cast phases managed inside `f_finale.c`.
+- **Finale substate**: text and artwork stages are entered by the current
+  finale logic. Cast handlers exist, but no current transition enters the cast
+  stage (`dmc/src/doom/f_finale.c`).
 - **Player state** (`PST_*`): per-player lifecycle, separate from the overall game state.
 
 ### Main transition path
 
 ```mermaid
 stateDiagram-v2
-    [*] --> GS_DEMOSCREEN: startup without autostart
-    [*] --> GS_LEVEL: startup with autostart or netgame
+    [*] --> GS_DEMOSCREEN: normal startup without autostart
+    [*] --> GS_LEVEL: autostart, netgame, or demo playback
 
-    GS_DEMOSCREEN --> GS_LEVEL: new game selected and initialized
-    GS_DEMOSCREEN --> GS_DEMOSCREEN: page/demo sequence advances
+    GS_DEMOSCREEN --> GS_LEVEL: new game or attract demo starts
+    GS_LEVEL --> GS_DEMOSCREEN: attract demo ends
 
     GS_LEVEL --> GS_LEVEL: load/reload map
     GS_LEVEL --> GS_INTERMISSION: completion action processed
@@ -70,7 +74,7 @@ stateDiagram-v2
     GS_INTERMISSION --> GS_LEVEL: world-done action loads next map
     GS_INTERMISSION --> GS_FINALE: victory action starts finale
 
-    GS_FINALE --> GS_DEMOSCREEN: title/attract flow resumes
+    GS_FINALE --> GS_DEMOSCREEN: confirmed End Game may schedule title
 ```
 
 The diagram omits game-mode-specific progression and menu overlays. Verify any particular edge in its source path before relying on it.
@@ -78,26 +82,62 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ### Transition trace
 
 - **Startup:** `D_DoomMain` calls `G_InitNew` for autostart/netgame or `D_StartTitle` otherwise (`dmc/src/doom/d_main.c`, near the end of `D_DoomMain`).
-- **Attract sequence:** `D_StartTitle` schedules advancement; `D_DoAdvanceDemo` chooses a page or demo; `D_PageTicker` advances page timing (`dmc/src/doom/d_main.c`).
+- **Attract sequence:** `D_StartTitle` schedules advancement.
+  `D_DoAdvanceDemo` selects a page or schedules a demo. Demo playback enters
+  `GS_LEVEL`; when an ordinary attract demo ends, advancement returns to a page
+  in `GS_DEMOSCREEN`. Single-demo playback exits instead (`dmc/src/doom/d_main.c`,
+  `g_game.c`).
 - **New game:** menu selection calls `G_DeferedInitNew`, which stores parameters and sets `ga_newgame`. `G_Ticker` processes the action; `G_DoNewGame`/`G_InitNew` lead to `G_DoLoadLevel`, which sets `GS_LEVEL` (`dmc/src/doom/m_menu.c`, `g_game.c`).
 - **Level completion:** callers such as exit-line, boss-death, or timed-level logic may call `G_ExitLevel`, which sets `ga_completed`. `G_Ticker` invokes `G_DoCompleted`, which collects completion data and sets `GS_INTERMISSION` (`dmc/src/doom/p_spec.c`, `p_enemy.c`, `g_game.c`).
-- **Intermission progression:** `WI_Ticker` advances intermission’s own phases; completion eventually calls `G_WorldDone`. That sets `ga_worlddone`, except the victory condition can set `ga_victory`. `G_Ticker` processes these actions: world-done loads the next map; victory calls `F_StartFinale` (`dmc/src/doom/wi_stuff.c`, `g_game.c`, `f_finale.c`).
+- **Intermission progression:** `WI_Ticker` advances intermission phases. In
+  ordinary single-player intermissions, the completed tally waits for attack or
+  use input; map 8 has a special automatic-advance path. Progression calls
+  `G_WorldDone`, which sets `ga_victory` on map 8 and `ga_worlddone` otherwise.
+  `G_Ticker` processes the action: world-done loads the next map; victory calls
+  `F_StartFinale` (`dmc/src/doom/wi_stuff.c`, `g_game.c`, `f_finale.c`).
 - **End Game/Quit:** menu callbacks implement these actions (`dmc/src/doom/m_menu.c`). Trace the callback and confirmation response; opening or closing the menu alone does not change `gamestate`.
 
 ## Input event path
 
+### Queue and FFI boundary
+- C input producers in `dmc/src/i_input.c`, `i_joystick.c`, and `i_video.c`
+  call `D_PostEvent`. Its declaration and `D_PopEvent`'s declaration are in
+  `dmc/src/d_event.h`; both implementations are in `src/game/d_event.rs`.
+- The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
+  unconsumed posts make head equal tail, so the queue appears empty. A popped
+  event points into ring storage and can be overwritten by a later post.
+- `EventQueue<T>` in `src/game/event.rs` is separate from that running queue.
+  Its tests do not verify the C-facing queue.
+- `VecDeque` supplies an idiomatic FIFO, but it grows rather than reproducing
+  the ring's overflow behavior, and `pop_front` returns a value rather than a
+  pointer into ring storage. Account for these differences before integration.
+- C's `event_t` contains an enum and five integers. The FFI `Event` contains
+  six `i32`s. `#[repr(C)]` alone does not establish that their layouts agree on
+  every target. `D_PostEvent` currently copies the entire event, but some C
+  producers leave fields uninitialized. Reading those fields as Rust integers
+  is an existing undefined-behavior risk. The Rust tests use fully initialized
+  events and do not cover that C input path.
+- The `d_event.rs` tests exercise the Rust FFI functions, not calls from C.
+  Tests accessing their shared queue must use the same `serial(event_queue)` key.
+- `D_ProcessEvents` returns without popping events when `storedemo` is true.
+
+### Responder chain
 `D_ProcessEvents` in `dmc/src/doom/d_main.c` processes the event queue in this order:
 
 1. `M_Responder(ev)`. If it returns true, the event is consumed and processing continues with the next event.
 2. `G_Responder(ev)`, only if the menu responder did not consume the event.
 
-Within `G_Responder`, behavior depends on state and responder results. In `GS_LEVEL`, it tries the HUD/chat responder, status-bar responder, and automap responder before general gameplay key handling. In `GS_FINALE`, it passes input to `F_Responder`. Follow each return value: a responder returning true consumes the event; false allows later handlers to see it.
+Within `G_Responder`, spy-mode and demo/title handling can return before the
+state-specific responders. Otherwise, in `GS_LEVEL`, it tries the HUD/chat,
+status-bar, and automap responders before general gameplay handling. In
+`GS_FINALE`, it tries `F_Responder`. Check each caller's control flow: a
+false return does not necessarily mean another handler will be called.
 
 For any key-action report or port, record at least:
 
 | Field | Question |
 |---|---|
-| Event | Is this a key-down, key-up, text/character input, or another event? |
+| Event | What is the event type, and which payload fields are relevant? For key-down, distinguish the key code (`data1`), localized character (`data2`), and typed character (`data3`). |
 | Context | Which `gamestate` and overlay/substate are active? |
 | Binding | What is the configured variable, and what is its current/default value? |
 | Routing | Which responders run first? Which one consumes the event? |
@@ -113,11 +153,18 @@ Use these as starting points, not as a complete key catalog:
 - **Menu navigation, menu shortcuts, and prompt callbacks:** `M_Responder` and menu callback functions in `dmc/src/doom/m_menu.c`. Defaults are in `dmc/src/m_controls.c`.
 - **Demo-screen/playback input:** `G_Responder` in `dmc/src/doom/g_game.c`, including its demo/title menu activation path.
 - **Gameplay input:** `G_Responder` records keys and special events; `G_BuildTiccmd` converts held keys into movement/buttons. Inspect both to understand whether an input is an immediate action or a command applied on a later game tic.
-- **Pause:** key handling sets `sendpause`; command generation and `G_Ticker` later process the pause command. Follow both sides rather than treating the key event as an immediate state transition.
+- **Pause:** key handling sets `sendpause`. `G_BuildTiccmd` normally converts
+  it to a pause command, which `G_Ticker` processes. It suppresses the command
+  when the menu is active, a demo is being recorded, and the game is already
+  paused (`dmc/src/doom/g_game.c`).
 - **Automap:** `AM_Responder` in `dmc/src/doom/am_map.c`; map bindings are in `dmc/src/m_controls.c`. Check whether the map is active, following the player, or in overlay mode before assuming a pan/zoom key is consumed.
 - **Chat and HUD:** `HU_Responder` in `dmc/src/doom/hu_stuff.c`; check `chat_on` and network/player conditions.
-- **Cheats:** many cheat sequences are recognized in `ST_Responder` in `dmc/src/doom/st_stuff.c`. They consume character input and can mutate player state, so a key table that only covers menu/game responders is incomplete.
-- **Finale cast:** `F_Responder` delegates to `F_CastResponder` only during the cast stage (`dmc/src/doom/f_finale.c`). Other finale stages do not necessarily respond to keys in the same way.
+- **Cheats:** many cheat sequences are recognized in `ST_Responder` in
+  `dmc/src/doom/st_stuff.c`. They can mutate player state; whether they consume
+  the key event depends on the return path.
+- **Finale cast:** `F_Responder` delegates to `F_CastResponder` when
+  `finalestage` is `F_STAGE_CAST`. The cast handlers exist, but the current
+  source has no transition into that stage (`dmc/src/doom/f_finale.c`).
 - **Menus and controller/mouse navigation:** `M_Responder` can translate joystick and mouse input into menu actions; keyboard-only analysis will not cover all menu transitions.
 
 ## Porting and verification guidance

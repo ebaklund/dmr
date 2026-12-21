@@ -3,6 +3,7 @@
 use std::default::Default;
 use std::ptr;
 
+#[repr(C)]
 #[derive(Default, Copy, Clone)]
 pub struct Event {
     _data: [i32; 6],
