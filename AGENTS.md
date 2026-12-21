@@ -33,6 +33,10 @@ When the user arsk for a work package, the following rules must be followed.
   necessary tests, declarations, or integration edits separately.
 - Start by identifying the C function, its callers, relevant shared state, and
   existing tests before proposing a Rust implementation.
+- Before defining work packages, identify distinct responsibilities and design
+  idiomatic Rust boundaries that keep them separate. Do not reproduce coupling
+  merely because it exists in the current code. Plan the work as ordered,
+  independently verifiable packages, preserving working behavior at each step.
 - Prefer porting one function at a time. Use a temporary C-ABI facade only when
   needed to keep legacy C callers working; keep the Rust API idiomatic and add
   conversion functions where the C and Rust representations differ.
@@ -88,6 +92,10 @@ Assist the user with:
 ### Changes and validation
 
 - Preserve existing behavior unless the user requests a behavior change.
+- Before proposing or reviewing changes, recheck the current project files.
+  Verify that snippets, paths, declarations, imports, call sites, and validation
+  commands agree with the existing and proposed structure. Do not assume that
+  previously inspected files are unchanged.
 - Do not overwrite or revert user changes.
 - Do not commit, push, or create branches unless the user explicitly asks.
 - Run focused tests or builds when available. State what was run and report

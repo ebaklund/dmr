@@ -1,11 +1,10 @@
-
 pub mod app;
 pub mod basics;
 pub mod data;
 pub mod game;
-pub mod sound;
 pub mod gui;
 pub mod hud;
+pub mod sound;
 
 use crate::app::app::app_main;
 
@@ -15,5 +14,3 @@ use crate::app::app::app_main;
 pub fn lib_main() -> Result<(), String> {
     app_main()
 }
-
-
