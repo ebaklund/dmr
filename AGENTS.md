@@ -46,6 +46,12 @@ When the user arsk for a work package, the following rules must be followed.
   idiomatic Rust boundaries that keep them separate. Do not reproduce coupling
   merely because it exists in the current code. Plan the work as ordered,
   independently verifiable packages, preserving working behavior at each step.
+- Before selecting a package, compare it with the direct route to the active
+  workstream's end state. Prefer migrating or retiring code over improving code
+  intended for removal. For an interim improvement, identify the specific
+  migration or verification step that requires it, or the concrete, urgent
+  defect in a reachable path that it addresses. Otherwise defer it. State that
+  connection in the proposal.
 - Prefer porting one function at a time. Use a temporary C-ABI facade only when
   needed to keep legacy C callers working; keep the Rust API idiomatic and add
   conversion functions where the C and Rust representations differ.
