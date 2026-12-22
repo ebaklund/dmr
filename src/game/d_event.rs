@@ -111,7 +111,7 @@ mod tests {
     fn event_queue_at_capacity_hides_pending_events() {
         let event = Event::default();
 
-        for _ in 0..64 {
+        for _ in 0..super::EVENT_QUEUE_SLOTS {
             D_PostEvent(&event);
         }
 

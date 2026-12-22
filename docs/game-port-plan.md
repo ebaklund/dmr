@@ -93,7 +93,7 @@ For events, the intended separation is:
 
 - `src/game/d_event.rs` contains the C-facing event ring used by C input
   producers and the C dispatcher.
-- `src/game/event.rs` contains a separate generic event queue; it is not yet
+- `src/game/event.rs` defines `EventQueue` as `VecDeque<Event>`; it is not yet
   connected to the C-facing queue.
 - `src/game/event.rs` also defines a Rust `Event` enum with variant-specific
   payloads. It is not yet connected to the C facade or active queue.
@@ -109,8 +109,8 @@ For events, the intended separation is:
 - Verify C/Rust event layouts, producer initialization, and event-specific
   consumer reads. The facade preserves potentially uninitialized storage, but
   that does not establish ABI compatibility or initialize fields for consumers.
-- Make a standard-library queue the final idiomatic Rust event transport,
-  rather than maintaining a custom ring. `VecDeque` is a likely choice.
+- Integrate the standard-library Rust event queue with the active event path
+  only after resolving the compatibility requirements below.
 - Preserve the current ring's overflow behavior and the lifetime of pointers
   returned to C at the compatibility boundary, or explicitly obtain approval
   for a behavior change. A standard-library queue is not a drop-in replacement.

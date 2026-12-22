@@ -115,8 +115,8 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
   unconsumed posts make head equal tail, so the queue appears empty. A popped
   event points into ring storage and can be overwritten by a later post.
-- `EventQueue<T>` in `src/game/event.rs` is separate from that running queue.
-  Its tests do not verify the C-facing queue.
+- `EventQueue` in `src/game/event.rs` is a `VecDeque<Event>`, separate from
+  the running queue. Its tests do not verify the C-facing queue.
 - `VecDeque` supplies an idiomatic FIFO, but it grows rather than reproducing
   the ring's overflow behavior, and `pop_front` returns a value rather than a
   pointer into ring storage. Account for these differences before integration.
