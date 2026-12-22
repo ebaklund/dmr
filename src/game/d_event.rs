@@ -1,5 +1,5 @@
 #![allow(non_upper_case_globals)]
-use crate::game::event::Event as RustEvent;
+use crate::game::event::Event;
 use std::mem::MaybeUninit;
 use std::ptr;
 
@@ -25,7 +25,7 @@ impl TryFrom<i32> for EventType {
 
 #[repr(C)]
 #[derive(Copy, Clone)]
-pub struct Event {
+pub struct CEvent {
     event_type: i32,
     data1: MaybeUninit<i32>,
     data2: MaybeUninit<i32>,
@@ -34,7 +34,7 @@ pub struct Event {
     data5: MaybeUninit<i32>,
 }
 
-impl Event {
+impl CEvent {
     /// Converts the C-facing representation to an idiomatic Rust event.
     ///
     /// # Safety
@@ -42,33 +42,33 @@ impl Event {
     /// For a key-down or mouse event, `data1` through `data3` must be
     /// initialized. For a key-up event, `data1` must be initialized. For a
     /// joystick event, all five payload fields must be initialized.
-    pub unsafe fn try_to_rust(&self) -> Result<RustEvent, i32> {
+    pub unsafe fn try_to_rust(&self) -> Result<Event, i32> {
         let event_type = EventType::try_from(self.event_type)?;
 
         // The caller guarantees initialization of the fields used here.
         let event = unsafe {
             match event_type {
-                EventType::KeyDown => RustEvent::KeyDown {
+                EventType::KeyDown => Event::KeyDown {
                     key: self.data1.assume_init(),
                     localized_key: self.data2.assume_init(),
                     typed_char: self.data3.assume_init(),
                 },
-                EventType::KeyUp => RustEvent::KeyUp {
+                EventType::KeyUp => Event::KeyUp {
                     key: self.data1.assume_init(),
                 },
-                EventType::Mouse => RustEvent::Mouse {
+                EventType::Mouse => Event::Mouse {
                     buttons: self.data1.assume_init(),
                     x: self.data2.assume_init(),
                     y: self.data3.assume_init(),
                 },
-                EventType::Joystick => RustEvent::Joystick {
+                EventType::Joystick => Event::Joystick {
                     buttons: self.data1.assume_init(),
                     x: self.data2.assume_init(),
                     y: self.data3.assume_init(),
                     strafe: self.data4.assume_init(),
                     look: self.data5.assume_init(),
                 },
-                EventType::Quit => RustEvent::Quit,
+                EventType::Quit => Event::Quit,
             }
         };
 
@@ -76,8 +76,8 @@ impl Event {
     }
 }
 
-impl From<RustEvent> for Event {
-    fn from(event: RustEvent) -> Event {
+impl From<Event> for CEvent {
+    fn from(event: Event) -> CEvent {
         let mut data1 = MaybeUninit::uninit();
         let mut data2 = MaybeUninit::uninit();
         let mut data3 = MaybeUninit::uninit();
@@ -85,7 +85,7 @@ impl From<RustEvent> for Event {
         let mut data5 = MaybeUninit::uninit();
 
         let event_type = match event {
-            RustEvent::KeyDown {
+            Event::KeyDown {
                 key,
                 localized_key,
                 typed_char,
@@ -95,17 +95,17 @@ impl From<RustEvent> for Event {
                 data3.write(typed_char);
                 EventType::KeyDown
             }
-            RustEvent::KeyUp { key } => {
+            Event::KeyUp { key } => {
                 data1.write(key);
                 EventType::KeyUp
             }
-            RustEvent::Mouse { buttons, x, y } => {
+            Event::Mouse { buttons, x, y } => {
                 data1.write(buttons);
                 data2.write(x);
                 data3.write(y);
                 EventType::Mouse
             }
-            RustEvent::Joystick {
+            Event::Joystick {
                 buttons,
                 x,
                 y,
@@ -119,10 +119,10 @@ impl From<RustEvent> for Event {
                 data5.write(look);
                 EventType::Joystick
             }
-            RustEvent::Quit => EventType::Quit,
+            Event::Quit => EventType::Quit,
         };
 
-        Event {
+        CEvent {
             event_type: event_type as i32,
             data1,
             data2,
@@ -135,26 +135,26 @@ impl From<RustEvent> for Event {
 
 static mut eventhead: usize = 0;
 static mut eventtail: usize = 0;
-static mut events: [MaybeUninit<Event>; EVENT_QUEUE_SLOTS] =
+static mut events: [MaybeUninit<CEvent>; EVENT_QUEUE_SLOTS] =
     [MaybeUninit::uninit(); EVENT_QUEUE_SLOTS];
 
 #[no_mangle]
-pub extern "C" fn D_PostEvent(ev: *const Event) {
+pub extern "C" fn D_PostEvent(ev: *const CEvent) {
     unsafe {
-        let destination = ptr::addr_of_mut!(events).cast::<Event>().add(eventhead);
+        let destination = ptr::addr_of_mut!(events).cast::<CEvent>().add(eventhead);
         ptr::copy(ev, destination, 1);
         eventhead = (eventhead + 1) % EVENT_QUEUE_SLOTS;
     }
 }
 
 #[no_mangle]
-pub extern "C" fn D_PopEvent() -> *const Event {
+pub extern "C" fn D_PopEvent() -> *const CEvent {
     unsafe {
         if eventtail == eventhead {
             return ptr::null();
         }
 
-        let ev = ptr::addr_of_mut!(events).cast::<Event>().add(eventtail);
+        let ev = ptr::addr_of_mut!(events).cast::<CEvent>().add(eventtail);
         eventtail = (eventtail + 1) % EVENT_QUEUE_SLOTS;
         ev
     }
@@ -163,7 +163,7 @@ pub extern "C" fn D_PopEvent() -> *const Event {
 #[cfg(test)]
 #[cfg(test)]
 mod tests {
-    use super::{D_PopEvent, D_PostEvent, Event, EventType, RustEvent};
+    use super::{CEvent, D_PopEvent, D_PostEvent, Event, EventType};
     use serial_test::serial;
     use std::mem::MaybeUninit;
 
@@ -187,8 +187,8 @@ mod tests {
         }
     }
 
-    fn key_up(key: i32) -> Event {
-        Event {
+    fn key_up(key: i32) -> CEvent {
+        CEvent {
             event_type: EventType::KeyUp as i32,
             data1: MaybeUninit::new(key),
             data2: MaybeUninit::uninit(),
@@ -247,7 +247,7 @@ mod tests {
     #[test]
     #[serial(event_queue)]
     fn quit_event_without_payload_is_delivered() {
-        let event = Event {
+        let event = CEvent {
             event_type: EventType::Quit as i32,
             data1: MaybeUninit::uninit(),
             data2: MaybeUninit::uninit(),
@@ -266,8 +266,8 @@ mod tests {
         );
         assert!(D_PopEvent().is_null());
     }
-    fn event_with_type(event_type: i32) -> Event {
-        Event {
+    fn event_with_type(event_type: i32) -> CEvent {
+        CEvent {
             event_type,
             data1: MaybeUninit::uninit(),
             data2: MaybeUninit::uninit(),
@@ -282,7 +282,7 @@ mod tests {
         let key = i32::from(b'a');
         let localized_key = i32::from(b'q');
         let typed_char = i32::from(b'Q');
-        let event = Event {
+        let event = CEvent {
             data1: MaybeUninit::new(key),
             data2: MaybeUninit::new(localized_key),
             data3: MaybeUninit::new(typed_char),
@@ -291,7 +291,7 @@ mod tests {
 
         assert_eq!(
             unsafe { event.try_to_rust() },
-            Ok(RustEvent::KeyDown {
+            Ok(Event::KeyDown {
                 key,
                 localized_key,
                 typed_char,
@@ -304,7 +304,7 @@ mod tests {
         let key = i32::from(b'a');
         let event = key_up(key);
 
-        assert_eq!(unsafe { event.try_to_rust() }, Ok(RustEvent::KeyUp { key }));
+        assert_eq!(unsafe { event.try_to_rust() }, Ok(Event::KeyUp { key }));
     }
 
     #[test]
@@ -312,7 +312,7 @@ mod tests {
         let buttons = i32::MAX;
         let x = 12;
         let y = -4;
-        let event = Event {
+        let event = CEvent {
             data1: MaybeUninit::new(buttons),
             data2: MaybeUninit::new(x),
             data3: MaybeUninit::new(y),
@@ -321,7 +321,7 @@ mod tests {
 
         assert_eq!(
             unsafe { event.try_to_rust() },
-            Ok(RustEvent::Mouse { buttons, x, y })
+            Ok(Event::Mouse { buttons, x, y })
         );
     }
 
@@ -332,7 +332,7 @@ mod tests {
         let y = -4;
         let strafe = 7;
         let look = -3;
-        let event = Event {
+        let event = CEvent {
             data1: MaybeUninit::new(buttons),
             data2: MaybeUninit::new(x),
             data3: MaybeUninit::new(y),
@@ -343,7 +343,7 @@ mod tests {
 
         assert_eq!(
             unsafe { event.try_to_rust() },
-            Ok(RustEvent::Joystick {
+            Ok(Event::Joystick {
                 buttons,
                 x,
                 y,
@@ -357,7 +357,7 @@ mod tests {
     fn quit_input_requires_no_payload() {
         let event = event_with_type(EventType::Quit as i32);
 
-        assert_eq!(unsafe { event.try_to_rust() }, Ok(RustEvent::Quit));
+        assert_eq!(unsafe { event.try_to_rust() }, Ok(Event::Quit));
     }
 
     #[test]
@@ -371,7 +371,7 @@ mod tests {
     fn c_events_preserve_input_and_quit_requests() {
         let events = [
             (
-                RustEvent::KeyDown {
+                Event::KeyDown {
                     key: i32::from(b'a'),
                     localized_key: i32::from(b'q'),
                     typed_char: i32::from(b'Q'),
@@ -379,13 +379,13 @@ mod tests {
                 EventType::KeyDown,
             ),
             (
-                RustEvent::KeyUp {
+                Event::KeyUp {
                     key: i32::from(b'a'),
                 },
                 EventType::KeyUp,
             ),
             (
-                RustEvent::Mouse {
+                Event::Mouse {
                     buttons: i32::MAX,
                     x: 12,
                     y: -4,
@@ -393,7 +393,7 @@ mod tests {
                 EventType::Mouse,
             ),
             (
-                RustEvent::Joystick {
+                Event::Joystick {
                     buttons: i32::MAX,
                     x: 12,
                     y: -4,
@@ -402,11 +402,11 @@ mod tests {
                 },
                 EventType::Joystick,
             ),
-            (RustEvent::Quit, EventType::Quit),
+            (Event::Quit, EventType::Quit),
         ];
 
         for (event, event_type) in events {
-            let c_event = Event::from(event);
+            let c_event = CEvent::from(event);
 
             assert_eq!(c_event.event_type, event_type as i32);
             // The conversion initializes every field required by try_to_rust.

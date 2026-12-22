@@ -114,7 +114,7 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - `VecDeque` supplies an idiomatic FIFO, but it grows rather than reproducing
   the ring's overflow behavior, and `pop_front` returns a value rather than a
   pointer into ring storage. Account for these differences before integration.
-- C's `event_t` contains an enum and five integers. The FFI `Event` contains
+- C's `event_t` contains an enum and five integers. The FFI `CEvent` contains
   an `i32` type field and five `MaybeUninit<i32>` payload fields. Some C
   producers leave payload fields uninitialized; the ring copies the event
   without reading them. `#[repr(C)]` alone does not establish C/Rust layout

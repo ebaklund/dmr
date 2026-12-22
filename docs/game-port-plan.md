@@ -95,7 +95,7 @@ For events, the intended separation is:
   `EventQueue` based on `VecDeque<Event>`. The queue is not yet connected to
   the active C-facing queue.
 - `src/game/d_event.rs` defines a C-facing `EventType` with a `TryFrom<i32>`
-  conversion based on `num-derive`. Its C-facing `Event` represents payload
+  conversion based on `num-derive`. Its C-facing `CEvent` represents payload
   fields as `MaybeUninit<i32>`. Conversions between that representation and
   the idiomatic Rust event exist in both directions; `try_to_rust` is unsafe.
   These conversions are not used by the active queue.
