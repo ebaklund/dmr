@@ -112,9 +112,9 @@ For events, the intended separation is:
 - Decide how the facade handles values that `try_to_rust` cannot represent.
   The current ring copies events without validating their type; all current
   game producers post known kinds.
-- Preserve the ring's overflow behavior and the lifetime required by callers
-  of `D_PopEvent`, or obtain approval for a behavior change. `VecDeque`
-  grows and returns owned values; neither behavior implements that contract.
+- Preserve the ring's overflow behavior or obtain approval for a behavior
+  change. `VecDeque` grows and does not implement that contract.
+  `D_PopEvent` now writes into caller-provided storage.
 - Select the next independently verifiable step from the unresolved items.
   Keep representation, transport, dispatch, and game-loop policy separate;
   do not combine queue integration with dispatcher migration.

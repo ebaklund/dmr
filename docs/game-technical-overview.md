@@ -107,19 +107,17 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   call `D_PostEvent`. Its declaration and `D_PopEvent`'s declaration are in
   `dmc/src/d_event.h`; both implementations are in `src/game/d_event.rs`.
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
-  unconsumed posts make head equal tail, so the queue appears empty. A popped
-  event points into ring storage and can be overwritten by a later post.
+  unconsumed posts make head equal tail, so the queue appears empty.
+  `D_PopEvent` copies an event into caller-provided storage.
 - `EventQueue` in `src/game/event.rs` is a `VecDeque<Event>`, separate from
   the running queue. Its tests do not verify the C-facing queue.
 - `VecDeque` supplies an idiomatic FIFO, but it grows rather than reproducing
-  the ring's overflow behavior, and `pop_front` returns a value rather than a
-  pointer into ring storage. Account for these differences before integration.
-- C's `event_t` contains an enum and five integers. The FFI `CEvent` contains
-  an `i32` type field and five `MaybeUninit<i32>` payload fields. Some C
-  producers leave payload fields uninitialized; the ring copies the event
-  without reading them. `#[repr(C)]` alone does not establish C/Rust layout
-  compatibility on every target. Consumers must still avoid reading
-  uninitialized fields. The Rust tests do not cover the C input paths.
+  the ring's overflow behavior. Account for this before integration.
+- C's `event_t` contains an `int` type field and five `int` payload fields.
+  The FFI `CEvent` uses `c_int` and five `MaybeUninit<c_int>` payload fields.
+  Some C producers leave payload fields uninitialized; the ring copies the
+  event without reading them. The independently declared event type values
+  still need to agree. The Rust tests do not cover the C input paths.
 - The C-facing `EventType` mirrors the event kinds in `d_event.h`.
   `TryFrom<i32>` uses `num-derive` to recognize its variants and returns the
   raw value for an unknown type. The active queue does not use this conversion;

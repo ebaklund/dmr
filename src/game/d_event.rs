@@ -1,5 +1,6 @@
 #![allow(non_upper_case_globals)]
 use crate::game::event::Event;
+use std::ffi::c_int;
 use std::mem::MaybeUninit;
 use std::ptr;
 
@@ -26,12 +27,12 @@ impl TryFrom<i32> for EventType {
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct CEvent {
-    event_type: i32,
-    data1: MaybeUninit<i32>,
-    data2: MaybeUninit<i32>,
-    data3: MaybeUninit<i32>,
-    data4: MaybeUninit<i32>,
-    data5: MaybeUninit<i32>,
+    event_type: c_int,
+    data1: MaybeUninit<c_int>,
+    data2: MaybeUninit<c_int>,
+    data3: MaybeUninit<c_int>,
+    data4: MaybeUninit<c_int>,
+    data5: MaybeUninit<c_int>,
 }
 
 impl CEvent {

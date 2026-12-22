@@ -70,7 +70,7 @@ typedef enum
 // Event structure.
 typedef struct
 {
-    evtype_t type;
+    int type;
 
     // Event-specific data; see the descriptions given above.
     int data1, data2, data3, data4, data5;
