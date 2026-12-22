@@ -76,6 +76,63 @@ impl Event {
     }
 }
 
+impl From<RustEvent> for Event {
+    fn from(event: RustEvent) -> Event {
+        let mut data1 = MaybeUninit::uninit();
+        let mut data2 = MaybeUninit::uninit();
+        let mut data3 = MaybeUninit::uninit();
+        let mut data4 = MaybeUninit::uninit();
+        let mut data5 = MaybeUninit::uninit();
+
+        let event_type = match event {
+            RustEvent::KeyDown {
+                key,
+                localized_key,
+                typed_char,
+            } => {
+                data1.write(key);
+                data2.write(localized_key);
+                data3.write(typed_char);
+                EventType::KeyDown
+            }
+            RustEvent::KeyUp { key } => {
+                data1.write(key);
+                EventType::KeyUp
+            }
+            RustEvent::Mouse { buttons, x, y } => {
+                data1.write(buttons);
+                data2.write(x);
+                data3.write(y);
+                EventType::Mouse
+            }
+            RustEvent::Joystick {
+                buttons,
+                x,
+                y,
+                strafe,
+                look,
+            } => {
+                data1.write(buttons);
+                data2.write(x);
+                data3.write(y);
+                data4.write(strafe);
+                data5.write(look);
+                EventType::Joystick
+            }
+            RustEvent::Quit => EventType::Quit,
+        };
+
+        Event {
+            event_type: event_type as i32,
+            data1,
+            data2,
+            data3,
+            data4,
+            data5,
+        }
+    }
+}
+
 static mut eventhead: usize = 0;
 static mut eventtail: usize = 0;
 static mut events: [MaybeUninit<Event>; EVENT_QUEUE_SLOTS] =
@@ -308,5 +365,52 @@ mod tests {
         let event = event_with_type(i32::MIN);
 
         assert_eq!(unsafe { event.try_to_rust() }, Err(i32::MIN));
+    }
+
+    #[test]
+    fn c_events_preserve_input_and_quit_requests() {
+        let events = [
+            (
+                RustEvent::KeyDown {
+                    key: i32::from(b'a'),
+                    localized_key: i32::from(b'q'),
+                    typed_char: i32::from(b'Q'),
+                },
+                EventType::KeyDown,
+            ),
+            (
+                RustEvent::KeyUp {
+                    key: i32::from(b'a'),
+                },
+                EventType::KeyUp,
+            ),
+            (
+                RustEvent::Mouse {
+                    buttons: i32::MAX,
+                    x: 12,
+                    y: -4,
+                },
+                EventType::Mouse,
+            ),
+            (
+                RustEvent::Joystick {
+                    buttons: i32::MAX,
+                    x: 12,
+                    y: -4,
+                    strafe: 7,
+                    look: -3,
+                },
+                EventType::Joystick,
+            ),
+            (RustEvent::Quit, EventType::Quit),
+        ];
+
+        for (event, event_type) in events {
+            let c_event = Event::from(event);
+
+            assert_eq!(c_event.event_type, event_type as i32);
+            // The conversion initializes every field required by try_to_rust.
+            assert_eq!(unsafe { c_event.try_to_rust() }, Ok(event));
+        }
     }
 }

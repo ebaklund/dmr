@@ -25,6 +25,11 @@ ported and verified.
 - Rust functions exposed to C with `extern "C"` are temporary compatibility
   facades. Prefer an idiomatic Rust API as the final implementation, and migrate
   callers away from the facade as the C dependency is retired.
+- When Rust type names conflict, give the lasting, idiomatic Rust type the
+  simple name for the concept. Distinguish temporary interface types used
+  for porting with a prefix describing their role, such as `CEvent` for
+  the C-compatible representation of `Event`. Apply the same rule to
+  import aliases.
 
 ## Work packages
 
@@ -53,16 +58,14 @@ The snippets must be presented in descending order according to line number.
 Never says that something should be included; show insead explicitly the snippet to include. 
 
 ## Testing
-Good test names should describe the behavior being verified, not repeat implementation details or use generic words like “works” or “test”.
-A practical pattern is: `<subject>_<condition>_<expected_result>`
-- Design tests in dependency order. Establish and test idiomatic construction or initialization first; then test state-reset operations; then test operations that depend on that initialized state. Avoid manually constructing internal state when the public constructor should establish it.
-- Use descriptive snake_case names, since Rust test functions are identifiers.
-- Name the observable behavior and important condition; avoid vague names such as test_new, works, or check_bounds.
-- Prefer a positive description of the expected result, not an implementation recipe such as clear_then_add_points_tracks_bounds.
-- Don’t encode every assertion in the name. A test can check several closely related properties of one behavior.
-- Keep names concise enough to scan, but specific enough to distinguish nearby cases.
-- For edge cases, include the meaningful condition, such as adding_a_point_outside_current_bounds_expands_bounds.
-- Avoid redundant test_ prefixes: #[test] already marks the item as a test.
+- Design tests in dependency order: construction or initialization first,
+  then reset, then operations that depend on the initialized state. Use the
+  public constructor when it should establish the required state.
+- Name tests in `snake_case` for the observable result and the condition that
+  distinguishes it. For example, use `adding_a_point_outside_current_bounds_expands_bounds`
+  rather than `clear_then_add_points_tracks_bounds`. Prefer positive expected
+  results over setup recipes. Omit generic names, the redundant `test_`
+  prefix, and details that merely enumerate assertions.
 - In each test, establish preconditions using the simplest public API that guarantees them. Do not call a previously tested operation redundantly when construction or existing state already provides the required precondition; test only the behavior named by the test.
 
 ## Agent responsibilities
@@ -102,6 +105,18 @@ Assist the user with:
   assumptions.
 - Do the investigation needed to answer the question using the available
   repository, or the internet, before asking the user to verify or investigate. If the evidence is incomplete, state what you checked and what specifically remains unknown; ask the user only for information that is genuinely unavailable or necessary to proceed.
+- Before reviewing or editing documentation, identify its intended reader
+  and what they need to do with it. Judge usefulness from that reader's
+  point of view.
+  - For human-facing instructions such as `README.md`, make each procedure
+    usable on its own. State prerequisites, where to run the commands, and
+    what they should accomplish. Repeat information where readers need it
+    rather than assuming they read an earlier section.
+  - For agent-facing reference files, keep facts and rules concise. Use
+    precise references instead of repeating details when the reference
+    preserves what the agent needs to find or decide.
+  - In mixed-audience files, apply these rules by section. Distinguish
+    accidental duplication from repetition that makes an instruction usable.
 
 ### Changes and validation
 
@@ -142,8 +157,6 @@ Assist the user with:
 - Do not commit, push, or create branches unless the user explicitly asks.
 - Run focused tests or builds when available. State what was run and report
   failures accurately; do not claim validation passed unless it did.
-- If a requested change exceeds one work package, propose the sequence and stop
-  at the requested boundary.
 
 When investigating the application's architecture or behavior, use the
 relevant sections of `docs/game-technical-overview.md` and

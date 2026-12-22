@@ -14,8 +14,6 @@ or implementing a work package.
 
 When asked for the next work package:
 
-When asked for the next work package:
-
 1. Read the current checkpoint and the relevant sections of
    `docs/game-technical-overview.md` and `docs/repo-index.md`. Do not assume
    that an earlier proposal has been implemented or verified.
@@ -93,35 +91,36 @@ For events, the intended separation is:
 
 - `src/game/d_event.rs` contains the C-facing event ring used by C input
   producers and the C dispatcher.
-- `src/game/event.rs` defines `EventQueue` as `VecDeque<Event>`; it is not yet
-  connected to the C-facing queue.
-- `src/game/event.rs` also defines a Rust `Event` enum with variant-specific
-  payloads. It is not yet connected to the C facade or active queue.
-- `src/game/d_event.rs` defines a C-facing `EventType` and a `TryFrom<i32>`
-  conversion based on `num-derive`. Its C-facing `Event` represents each
-  payload field as `MaybeUninit<i32>` and has an unsafe `try_to_rust`
-  conversion. Neither conversion is used by the active queue.
+- `src/game/event.rs` defines a variant-specific Rust `Event` and an
+  `EventQueue` based on `VecDeque<Event>`. The queue is not yet connected to
+  the active C-facing queue.
+- `src/game/d_event.rs` defines a C-facing `EventType` with a `TryFrom<i32>`
+  conversion based on `num-derive`. Its C-facing `Event` represents payload
+  fields as `MaybeUninit<i32>`. Conversions between that representation and
+  the idiomatic Rust event exist in both directions; `try_to_rust` is unsafe.
+  These conversions are not used by the active queue.
 - `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
   events to the menu first, and sends unconsumed events to gameplay.
 - The existing tests cover the Rust queue and Rust calls to the facade.
   They do not by themselves establish compatibility with C producers.
 
-**Outstanding before integrating the queues:**
+**Before connecting `VecDeque<Event>` to the live path:**
 
-- Verify C/Rust event layouts, producer initialization, and event-specific
-  consumer reads. The facade preserves potentially uninitialized storage, but
-  that does not establish ABI compatibility or initialize fields for consumers.
-- Integrate the standard-library Rust event queue with the active event path
-  only after resolving the compatibility requirements below.
-- Preserve the current ring's overflow behavior and the lifetime of pointers
-  returned to C at the compatibility boundary, or explicitly obtain approval
-  for a behavior change. A standard-library queue is not a drop-in replacement.
-- Keep transport, event representation, dispatch, and game-loop policy
-  separate. Port and verify them in dependency order.
+- Establish layout and discriminant agreement between the C declaration and
+  the Rust facade. Check that live producers initialize every field read on
+  conversion and that reconstructed events supply every field read by C.
+- Decide how the facade handles values that `try_to_rust` cannot represent.
+  The current ring copies events without validating their type; all current
+  game producers post known kinds.
+- Preserve the ring's overflow behavior and the lifetime required by callers
+  of `D_PopEvent`, or obtain approval for a behavior change. `VecDeque`
+  grows and returns owned values; neither behavior implements that contract.
+- Select the next independently verifiable step from the unresolved items.
+  Keep representation, transport, dispatch, and game-loop policy separate;
+  do not combine queue integration with dispatcher migration.
 
-For the next event package, recheck the current files and select the smallest
-prerequisite that makes this boundary safe to advance. Do not combine queue
-integration and dispatcher migration into one package.
+See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
+for the source observations behind these checks.
 
 ## Cross-cutting issues to address separately
 

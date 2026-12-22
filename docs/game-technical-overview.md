@@ -13,14 +13,8 @@ other parts of the application are investigated and verified.
 
 Gameplay flow is distributed across event responders, deferred actions, state-specific tickers, and shared global state. A function that requests a transition may only set an action; another part of the tick loop performs the transition later. Similarly, an input may be consumed by an earlier responder and never reach gameplay handling.
 
-When investigating a behavior, trace:
-
-1. Where the event enters the application and which responders receive it, in order.
-2. Which responder consumes it, and the conditions under which it returns early.
-3. Any flags, commands, or deferred actions it sets.
-4. Where the game loop processes those values and changes persistent state.
-5. Which state-specific ticker/drawer runs afterward.
-6. Callers, shared state, and available tests before proposing a Rust port.
+For an input investigation, use the checklist under [Responder chain](#responder-chain)
+to follow the event from its producer through the resulting state change.
 
 ## Source map and architecture boundary
 
@@ -130,9 +124,22 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   `TryFrom<i32>` uses `num-derive` to recognize its variants and returns the
   raw value for an unknown type. The active queue does not use this conversion;
   it does not establish C/Rust ABI agreement.
-- Keyboard producers initialize the type and `data1`–`data3`; joystick
-  producers initialize all five data fields. The quit producer initializes
-  only the type (`i_input.c`, `i_joystick.c`, `i_video.c`).
+- The facade also converts between C-facing and idiomatic Rust events.
+  `try_to_rust` is unsafe and requires the caller to establish initialization
+  of the fields required by the event type. The reverse conversion leaves
+  unrepresented fields uninitialized. In particular, it leaves key-up
+  `data2` and `data3` uninitialized, while the C keyboard producer sets them
+  to zero. Neither conversion is used by the active queue.
+- Current C producers initialize the event type and these payload fields:
+
+  | Producer | Initialized payload |
+  |---|---|
+  | `I_HandleKeyboardEvent` (`i_input.c`) | `data1`–`data3`; key-up sets `data2` and `data3` to zero. |
+  | `I_ReadMouse` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
+  | `UpdateMouseButtonState`, `MapMouseWheelToButtons` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` remain zero because the events have static storage. |
+  | `I_UpdateJoystick` (`i_joystick.c`) | All five payload fields. |
+  | Queued quit in `I_GetEvent` (`i_video.c`) | None. |
+
 - The `d_event.rs` tests exercise the Rust FFI functions, not calls from C.
   Tests accessing their shared queue must use the same `serial(event_queue)` key.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
@@ -140,8 +147,11 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - `M_Responder` consumes quit events before `G_Responder` is called, including
   in `testcontrols` mode. Queued quit events therefore do not reach
   `HU_Responder` through `D_ProcessEvents`.
-- Automap also sends synthetic `event_t` values directly to `ST_Responder`;
-  those notifications do not pass through the input queue.
+- Automap sends synthetic `event_t` values directly to `ST_Responder`, outside
+  the input queue. `AM_initVariables` sends an `ev_keyup` with
+  `AM_MSGENTERED` in `data1`. `AM_Stop` sends an `ev_keydown` with
+  `AM_MSGEXITED` in `data2`, so it enters key-down handling rather than the
+  `AM_MSGEXITED` case in `ST_Responder`.
 - `D_ProcessEvents` returns without popping events when `storedemo` is true.
 
 ### Responder chain
@@ -165,9 +175,9 @@ For any key-action report or port, record at least:
 | Binding | What is the configured variable, and what is its current/default value? |
 | Routing | Which responders run first? Which one consumes the event? |
 | Effect | Does it change state immediately, queue an action, set a flag, or build a tic command? |
-| Follow-through | Where is the queued action/flag processed? What state changes afterward? |
+| Follow-through | Where is the queued action or flag processed? What state changes, and which ticker or drawer runs afterward? |
 
-Do not equate a key binding with a guaranteed action: the same key can be intercepted by a menu, chat, automap, status bar, or finale handler. In responder chains, check whether each handler returns true (consumed) or false (continue).
+Do not equate a key binding with a guaranteed action: the same key can be intercepted by a menu, chat, automap, status bar, or finale handler. Check each responder's return value and its caller's control flow to determine what happens next.
 
 ## Input behavior entry points
 
