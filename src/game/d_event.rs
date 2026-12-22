@@ -1,6 +1,5 @@
 #![allow(non_upper_case_globals)]
 
-use std::default::Default;
 use std::mem::MaybeUninit;
 use std::ptr;
 
@@ -25,9 +24,14 @@ impl TryFrom<i32> for EventType {
 }
 
 #[repr(C)]
-#[derive(Default, Copy, Clone)]
+#[derive(Copy, Clone)]
 pub struct Event {
-    _data: [i32; 6],
+    event_type: i32,
+    data1: MaybeUninit<i32>,
+    data2: MaybeUninit<i32>,
+    data3: MaybeUninit<i32>,
+    data4: MaybeUninit<i32>,
+    data5: MaybeUninit<i32>,
 }
 
 static mut eventhead: usize = 0;
@@ -53,7 +57,6 @@ pub extern "C" fn D_PopEvent() -> *const Event {
 
         let ev = ptr::addr_of_mut!(events).cast::<Event>().add(eventtail);
         eventtail = (eventtail + 1) % EVENT_QUEUE_SLOTS;
-
         ev
     }
 }
@@ -64,7 +67,6 @@ mod tests {
     use super::{D_PopEvent, D_PostEvent, Event, EventType};
     use serial_test::serial;
     use std::mem::MaybeUninit;
-    use std::ptr;
 
     #[test]
     fn event_types_are_identified() {
@@ -86,23 +88,37 @@ mod tests {
         }
     }
 
+    fn key_up(key: i32) -> Event {
+        Event {
+            event_type: EventType::KeyUp as i32,
+            data1: MaybeUninit::new(key),
+            data2: MaybeUninit::uninit(),
+            data3: MaybeUninit::uninit(),
+            data4: MaybeUninit::uninit(),
+            data5: MaybeUninit::uninit(),
+        }
+    }
+
     #[test]
     #[serial(event_queue)]
     fn posted_events_are_delivered_in_order() {
-        let first_event = Event::default();
-        let mut second_event = Event::default();
-        second_event._data[1] = 1;
+        let first_key = i32::from(b'a');
+        let second_key = i32::from(b'b');
+        let first_event = key_up(first_key);
+        let second_event = key_up(second_key);
 
         D_PostEvent(&first_event);
         D_PostEvent(&second_event);
 
         let event = D_PopEvent();
         assert!(!event.is_null());
-        assert_eq!(unsafe { (*event)._data }, first_event._data);
+        assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
+        assert_eq!(unsafe { (*event).data1.assume_init() }, first_key);
 
         let event = D_PopEvent();
         assert!(!event.is_null());
-        assert_eq!(unsafe { (*event)._data }, second_event._data);
+        assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
+        assert_eq!(unsafe { (*event).data1.assume_init() }, second_key);
 
         assert!(D_PopEvent().is_null());
     }
@@ -110,7 +126,7 @@ mod tests {
     #[test]
     #[serial(event_queue)]
     fn event_queue_at_capacity_hides_pending_events() {
-        let event = Event::default();
+        let event = key_up(i32::from(b'a'));
 
         for _ in 0..super::EVENT_QUEUE_SLOTS {
             D_PostEvent(&event);
@@ -118,33 +134,37 @@ mod tests {
 
         assert!(D_PopEvent().is_null());
 
-        let mut next_event = Event::default();
-        next_event._data[1] = 1;
+        let next_key = i32::from(b'b');
+        let next_event = key_up(next_key);
         D_PostEvent(&next_event);
 
         let event = D_PopEvent();
         assert!(!event.is_null());
-        assert_eq!(unsafe { (*event)._data }, next_event._data);
+        assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
+        assert_eq!(unsafe { (*event).data1.assume_init() }, next_key);
         assert!(D_PopEvent().is_null());
     }
 
     #[test]
     #[serial(event_queue)]
     fn quit_event_without_payload_is_delivered() {
-        let mut event = MaybeUninit::<Event>::uninit();
-        let event_type = EventType::Quit as i32;
+        let event = Event {
+            event_type: EventType::Quit as i32,
+            data1: MaybeUninit::uninit(),
+            data2: MaybeUninit::uninit(),
+            data3: MaybeUninit::uninit(),
+            data4: MaybeUninit::uninit(),
+            data5: MaybeUninit::uninit(),
+        };
 
-        unsafe {
-            ptr::addr_of_mut!((*event.as_mut_ptr())._data)
-                .cast::<i32>()
-                .write(event_type);
-        }
-
-        D_PostEvent(event.as_ptr());
+        D_PostEvent(&event);
 
         let queued_event = D_PopEvent();
         assert!(!queued_event.is_null());
-        assert_eq!(unsafe { queued_event.cast::<i32>().read() }, event_type);
+        assert_eq!(
+            unsafe { (*queued_event).event_type },
+            EventType::Quit as i32
+        );
         assert!(D_PopEvent().is_null());
     }
 }
