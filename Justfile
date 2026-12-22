@@ -6,3 +6,8 @@ run:
 build:
     clear
     cargo build
+
+rebuild:
+    clear
+    cargo clean
+    cargo build

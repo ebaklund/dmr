@@ -110,17 +110,17 @@ char* nervewadfile = NULL;
 //
 void D_ProcessEvents(void)
 {
-  event_t* ev;
+  event_t event;
 
   // IF STORE DEMO, DO NOT ACCEPT INPUT
   if (storedemo)
     return;
 
-  while ((ev = D_PopEvent()) != NULL)
+  while (D_PopEvent(&event) != NULL)
   {
-    if (M_Responder(ev))
+    if (M_Responder(&event))
       continue;  // menu ate the event
-    G_Responder(ev);
+    G_Responder(&event);
   }
 }
 

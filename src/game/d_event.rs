@@ -147,16 +147,23 @@ pub extern "C" fn D_PostEvent(ev: *const CEvent) {
     }
 }
 
+/// Copies the next event into caller-provided storage.
+///
+/// # Safety
+///
+/// `event` must point to writable, properly aligned storage for a `CEvent`.
+/// Access to the event queue must not overlap with another queue operation.
 #[no_mangle]
-pub extern "C" fn D_PopEvent() -> *const CEvent {
+pub unsafe extern "C" fn D_PopEvent(event: *mut CEvent) -> *mut CEvent {
     unsafe {
         if eventtail == eventhead {
-            return ptr::null();
+            return ptr::null_mut();
         }
 
-        let ev = ptr::addr_of_mut!(events).cast::<CEvent>().add(eventtail);
+        let source = ptr::addr_of_mut!(events).cast::<CEvent>().add(eventtail);
+        ptr::copy(source, event, 1);
         eventtail = (eventtail + 1) % EVENT_QUEUE_SLOTS;
-        ev
+        event
     }
 }
 
@@ -205,43 +212,45 @@ mod tests {
         let second_key = i32::from(b'b');
         let first_event = key_up(first_key);
         let second_event = key_up(second_key);
+        let mut output = MaybeUninit::<CEvent>::uninit();
 
         D_PostEvent(&first_event);
         D_PostEvent(&second_event);
 
-        let event = D_PopEvent();
+        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
         assert!(!event.is_null());
         assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
         assert_eq!(unsafe { (*event).data1.assume_init() }, first_key);
 
-        let event = D_PopEvent();
+        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
         assert!(!event.is_null());
         assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
         assert_eq!(unsafe { (*event).data1.assume_init() }, second_key);
 
-        assert!(D_PopEvent().is_null());
+        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
     }
 
     #[test]
     #[serial(event_queue)]
     fn event_queue_at_capacity_hides_pending_events() {
         let event = key_up(i32::from(b'a'));
+        let mut output = MaybeUninit::<CEvent>::uninit();
 
         for _ in 0..super::EVENT_QUEUE_SLOTS {
             D_PostEvent(&event);
         }
 
-        assert!(D_PopEvent().is_null());
+        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
 
         let next_key = i32::from(b'b');
         let next_event = key_up(next_key);
         D_PostEvent(&next_event);
 
-        let event = D_PopEvent();
+        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
         assert!(!event.is_null());
         assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
         assert_eq!(unsafe { (*event).data1.assume_init() }, next_key);
-        assert!(D_PopEvent().is_null());
+        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
     }
 
     #[test]
@@ -255,17 +264,39 @@ mod tests {
             data4: MaybeUninit::uninit(),
             data5: MaybeUninit::uninit(),
         };
+        let mut output = MaybeUninit::<CEvent>::uninit();
 
         D_PostEvent(&event);
 
-        let queued_event = D_PopEvent();
+        let queued_event = unsafe { D_PopEvent(output.as_mut_ptr()) };
         assert!(!queued_event.is_null());
         assert_eq!(
             unsafe { (*queued_event).event_type },
             EventType::Quit as i32
         );
-        assert!(D_PopEvent().is_null());
+        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
     }
+
+    #[test]
+    #[serial(event_queue)]
+    fn delivered_event_remains_available_after_subsequent_posts() {
+        let key = i32::from(b'a');
+        let event = key_up(key);
+        let next_event = key_up(i32::from(b'b'));
+        let mut output = MaybeUninit::<CEvent>::uninit();
+
+        D_PostEvent(&event);
+        let delivered = unsafe { D_PopEvent(output.as_mut_ptr()) };
+        assert_eq!(delivered, output.as_mut_ptr());
+
+        for _ in 0..super::EVENT_QUEUE_SLOTS {
+            D_PostEvent(&next_event);
+        }
+
+        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
+        assert_eq!(unsafe { (*delivered).data1.assume_init() }, key);
+    }
+
     fn event_with_type(event_type: i32) -> CEvent {
         CEvent {
             event_type,

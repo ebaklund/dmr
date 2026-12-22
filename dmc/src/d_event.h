@@ -129,16 +129,10 @@ typedef enum
 
 } buttoncode2_t;
 
-
-
-
 // Called by IO functions when input is detected.
 void D_PostEvent (event_t *ev);
 
-// Read an event from the event queue
-
-event_t *D_PopEvent(void);
-
+// Read an event into caller-provided storage; return NULL if the queue is empty.
+event_t *D_PopEvent(event_t *event);
 
 #endif
-
