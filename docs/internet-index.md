@@ -16,3 +16,4 @@ The snippets must come with line number for where to paste or replace, and snipp
 | Partially initialized storage | [Rust `MaybeUninit`](https://doc.rust-lang.org/std/mem/union.MaybeUninit.html) | Initialization requirements, layout guarantees, and safety constraints. |
 | Raw memory copying | [Rust `ptr::copy`](https://doc.rust-lang.org/std/ptr/fn.copy.html) | Overlapping copies, preservation of initialization state, and pointer requirements. |
 | Shared-state tests | [`serial_test` 4.0.1: `serial`](https://docs.rs/serial_test/4.0.1/serial_test/attr.serial.html) | Serializes tests with matching keys; execution order is not guaranteed. |
+| FIFO queue | [Rust `VecDeque`](https://doc.rust-lang.org/std/collections/struct.VecDeque.html) | Growable ring buffer; `push_back` and `pop_front` provide FIFO operations. Stable since Rust 1.0. |

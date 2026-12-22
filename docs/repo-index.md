@@ -10,4 +10,5 @@ The snippets must come with line number for where to paste or replace, and snipp
 
 | Subsystem | Rust | C | Tests | Overview |
 |---|---|---|---|---|
-| Events | Queue: `src/game/event.rs`; C facade: `src/game/d_event.rs` (`D_PostEvent`, `D_PopEvent`) | Declaration: `dmc/src/d_event.h`; producers: `dmc/src/i_input.c`, `i_joystick.c`, `i_video.c`; dispatch: `dmc/src/doom/d_main.c` (`D_ProcessEvents`) | Tests in `src/game/event.rs` and `src/game/d_event.rs` | [Input event path](game-technical-overview.md#input-event-path) |
+| Events | Event type and separate queue: `src/game/event.rs`; C facade: `src/game/d_event.rs` (`D_PostEvent`, `D_PopEvent`) | Declaration: `dmc/src/d_event.h`; producers: `dmc/src/i_input.c`, `i_joystick.c`, `i_video.c`; dispatch: `dmc/src/doom/d_main.c` (`D_ProcessEvents`) | Tests in `src/game/event.rs` and `src/game/d_event.rs` | [Input event path](game-technical-overview.md#input-event-path) |
+| Event responders | — | HUD: `dmc/src/doom/hu_stuff.c` (`HU_Responder`); automap notifications: `dmc/src/doom/am_map.c` (`AM_initVariables`, `AM_Stop`); status bar: `dmc/src/doom/st_stuff.c` (`ST_Responder`) | — | [Input event path](game-technical-overview.md#input-event-path) |

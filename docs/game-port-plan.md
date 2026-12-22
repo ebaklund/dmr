@@ -89,6 +89,8 @@ For events, the intended separation is:
   producers and the C dispatcher.
 - `src/game/event.rs` contains a separate generic event queue; it is not yet
   connected to the C-facing queue.
+- `src/game/event.rs` also defines a Rust `Event` enum with variant-specific
+  payloads. It is not yet connected to the C facade or active queue.
 - `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
   events to the menu first, and sends unconsumed events to gameplay.
 - The existing tests cover the Rust queue and Rust calls to the facade.
@@ -99,10 +101,11 @@ For events, the intended separation is:
 - Verify C/Rust event layouts, producer initialization, and event-specific
   consumer reads. The facade preserves potentially uninitialized storage, but
   that does not establish ABI compatibility or initialize fields for consumers.
+- Make a standard-library queue the final idiomatic Rust event transport,
+  rather than maintaining a custom ring. `VecDeque` is a likely choice.
 - Preserve the current ring's overflow behavior and the lifetime of pointers
-  returned to C, or explicitly obtain approval for a behavior change.
-- `VecDeque` is a candidate for FIFO storage, not a drop-in replacement:
-  growth, overflow, and returned-value ownership differ from the current ring.
+  returned to C at the compatibility boundary, or explicitly obtain approval
+  for a behavior change. A standard-library queue is not a drop-in replacement.
 - Keep transport, event representation, dispatch, and game-loop policy
   separate. Port and verify them in dependency order.
 

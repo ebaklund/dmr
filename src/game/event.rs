@@ -1,5 +1,30 @@
 pub(super) const EVENT_QUEUE_SLOTS: usize = 64;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Event {
+    KeyDown {
+        key: i32,
+        localized_key: i32,
+        typed_char: i32,
+    },
+    KeyUp {
+        key: i32,
+    },
+    Mouse {
+        buttons: i32,
+        x: i32,
+        y: i32,
+    },
+    Joystick {
+        buttons: i32,
+        x: i32,
+        y: i32,
+        strafe: i32,
+        look: i32,
+    },
+    Quit,
+}
+
 pub struct EventQueue<T> {
     slots: [Option<T>; EVENT_QUEUE_SLOTS],
     head: usize,

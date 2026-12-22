@@ -128,6 +128,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   The Rust tests do not cover the C input paths.
 - The `d_event.rs` tests exercise the Rust FFI functions, not calls from C.
   Tests accessing their shared queue must use the same `serial(event_queue)` key.
+- `HU_Responder` reads `data1` before checking the event type. Mouse and
+  joystick button masks can therefore affect its modifier handling.
+- Automap also sends synthetic `event_t` values directly to `ST_Responder`;
+  those notifications do not pass through the input queue.
 - `D_ProcessEvents` returns without popping events when `storedemo` is true.
 
 ### Responder chain
