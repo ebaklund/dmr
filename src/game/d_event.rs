@@ -6,13 +6,21 @@ use std::mem::MaybeUninit;
 use std::ptr;
 
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, num_derive::FromPrimitive)]
 pub enum EventType {
     KeyDown,
     KeyUp,
     Mouse,
     Joystick,
     Quit,
+}
+
+impl TryFrom<i32> for EventType {
+    type Error = i32;
+
+    fn try_from(raw_event_type: i32) -> Result<EventType, i32> {
+        <EventType as num_traits::FromPrimitive>::from_i32(raw_event_type).ok_or(raw_event_type)
+    }
 }
 
 #[repr(C)]
@@ -56,6 +64,26 @@ mod tests {
     use serial_test::serial;
     use std::mem::MaybeUninit;
     use std::ptr;
+
+    #[test]
+    fn event_types_are_identified() {
+        for event_type in [
+            EventType::KeyDown,
+            EventType::KeyUp,
+            EventType::Mouse,
+            EventType::Joystick,
+            EventType::Quit,
+        ] {
+            assert_eq!(EventType::try_from(event_type as i32), Ok(event_type));
+        }
+    }
+
+    #[test]
+    fn unknown_event_types_are_rejected() {
+        for raw_event_type in [i32::MIN, i32::MAX] {
+            assert_eq!(EventType::try_from(raw_event_type), Err(raw_event_type));
+        }
+    }
 
     #[test]
     #[serial(event_queue)]

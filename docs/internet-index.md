@@ -17,3 +17,5 @@ The snippets must come with line number for where to paste or replace, and snipp
 | Raw memory copying | [Rust `ptr::copy`](https://doc.rust-lang.org/std/ptr/fn.copy.html) | Overlapping copies, preservation of initialization state, and pointer requirements. |
 | Shared-state tests | [`serial_test` 4.0.1: `serial`](https://docs.rs/serial_test/4.0.1/serial_test/attr.serial.html) | Serializes tests with matching keys; execution order is not guaranteed. |
 | FIFO queue | [Rust `VecDeque`](https://doc.rust-lang.org/std/collections/struct.VecDeque.html) | Growable ring buffer; `push_back` and `pop_front` provide FIFO operations. Stable since Rust 1.0. |
+| Enum conversion | [`num-derive` 0.5.1: `FromPrimitive`](https://docs.rs/num-derive/0.5.1/num_derive/derive.FromPrimitive.html) | Derives numeric conversion for simple enums from their variants. |
+| C-representation limitation | [`num_enum_derive` 0.7.6 parser](https://docs.rs/crate/num_enum_derive/0.7.6/source/src/parsing.rs) | Rejects `#[repr(C)]`; its primitive conversion derive requires an integer representation. |

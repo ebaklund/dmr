@@ -126,9 +126,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   events as potentially uninitialized storage rather than reading every field
   as a Rust integer. Consumers must still avoid reading uninitialized fields.
   The Rust tests do not cover the C input paths.
-- The C-facing `EventType` mirrors the event kinds in `d_event.h`. It is
-  currently used by the quit-event test, not to convert events at the boundary.
-  Its existence does not establish ABI agreement.
+- The C-facing `EventType` mirrors the event kinds in `d_event.h`.
+  `TryFrom<i32>` uses `num-derive` to recognize its variants and returns the
+  raw value for an unknown type. The active queue does not use this conversion;
+  it does not establish C/Rust ABI agreement.
 - Keyboard producers initialize the type and `data1`–`data3`; joystick
   producers initialize all five data fields. The quit producer initializes
   only the type (`i_input.c`, `i_joystick.c`, `i_video.c`).

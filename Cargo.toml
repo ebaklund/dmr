@@ -10,6 +10,8 @@ libc = "0.2.139"
 clap = { version = "4.0.32", features = ["derive", "cargo", "env"] }
 assertor = "0.0.2"
 ternary-operator-macro = "0.0.1"
+num-derive = "0.5.1"
+num-traits = "0.2.17"
 
 [dev-dependencies]
 serial_test = { version = "4.0.1", default-features = false }
