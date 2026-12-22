@@ -1,9 +1,10 @@
 #![allow(non_upper_case_globals)]
 
-use crate::game::event::EVENT_QUEUE_SLOTS;
 use std::default::Default;
 use std::mem::MaybeUninit;
 use std::ptr;
+
+const EVENT_QUEUE_SLOTS: usize = 64;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, num_derive::FromPrimitive)]

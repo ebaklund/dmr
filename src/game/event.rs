@@ -1,6 +1,5 @@
-pub(super) const EVENT_QUEUE_SLOTS: usize = 64;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+
 pub enum Event {
     KeyDown {
         key: i32,
