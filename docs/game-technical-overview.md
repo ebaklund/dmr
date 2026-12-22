@@ -122,10 +122,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   pointer into ring storage. Account for these differences before integration.
 - C's `event_t` contains an enum and five integers. The FFI `Event` contains
   six `i32`s. `#[repr(C)]` alone does not establish that their layouts agree on
-  every target. `D_PostEvent` currently copies the entire event, but some C
-  producers leave fields uninitialized. Reading those fields as Rust integers
-  is an existing undefined-behavior risk. The Rust tests use fully initialized
-  events and do not cover that C input path.
+  every target. Some C producers leave fields uninitialized; the facade copies
+  events as potentially uninitialized storage rather than reading every field
+  as a Rust integer. Consumers must still avoid reading uninitialized fields.
+  The Rust tests do not cover the C input paths.
 - The `d_event.rs` tests exercise the Rust FFI functions, not calls from C.
   Tests accessing their shared queue must use the same `serial(event_queue)` key.
 - `D_ProcessEvents` returns without popping events when `storedemo` is true.

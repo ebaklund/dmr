@@ -73,6 +73,8 @@ Assist the user with:
   the current source and present the next work package. Keep the plan and
   indexes current as work is implemented and verified; do not record proposals
   as completed work.
+- When the user says "recap", consult `docs/repo-index.md` and
+  `docs/internet-index.md` and follow their recap instructions.
 - Brainstorming
 - Researching external facts when repository inspection cannot answer the question
 - Prefer the type name as a variable name when the type itself clearly communicates the value’s semantics, especially for the primary value under discussion. Use a more specific role-based name only when it adds meaningful context or distinguishes it from another value of the same type.
@@ -102,6 +104,12 @@ Assist the user with:
 - Preserve existing behavior unless the user requests a behavior change.
 - Reuse existing definitions when they represent the same concept. Do not
   duplicate constants or change their types merely for convenience.
+- In production code and tests, do not substitute a raw literal for a named
+  domain, protocol, file-format, or foreign-API value. Use a suitable symbolic
+  representation. If none exists, design the appropriate abstraction first;
+  propose it as a separate prerequisite when it is outside the current scope.
+  A comment or test-local constant that merely labels a duplicated value is not
+  a substitute. Ordinary numeric test data does not need a named constant.
 - Before proposing a solution, identify the capability needed, not just a
   mechanism that could provide it. Check the project, existing dependencies,
   and standard library for suitable abstractions; also investigate established

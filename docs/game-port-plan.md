@@ -96,18 +96,15 @@ For events, the intended separation is:
 
 **Outstanding before integrating the queues:**
 
-- Address the event boundary: C producers can leave fields uninitialized,
-  while the facade copies the entire event as Rust integers. Check actual
-  producer paths, C/Rust representation, and event-specific data.
+- Verify C/Rust event layouts, producer initialization, and event-specific
+  consumer reads. The facade preserves potentially uninitialized storage, but
+  that does not establish ABI compatibility or initialize fields for consumers.
 - Preserve the current ring's overflow behavior and the lifetime of pointers
   returned to C, or explicitly obtain approval for a behavior change.
 - `VecDeque` is a candidate for FIFO storage, not a drop-in replacement:
   growth, overflow, and returned-value ownership differ from the current ring.
 - Keep transport, event representation, dispatch, and game-loop policy
   separate. Port and verify them in dependency order.
-
-**Verification:** Source and tests have been inspected; this record does not
-claim a current test, build, or gameplay run.
 
 For the next event package, recheck the current files and select the smallest
 prerequisite that makes this boundary safe to advance. Do not combine queue

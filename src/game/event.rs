@@ -1,4 +1,4 @@
-const EVENT_QUEUE_SLOTS: usize = 64;
+pub(super) const EVENT_QUEUE_SLOTS: usize = 64;
 
 pub struct EventQueue<T> {
     slots: [Option<T>; EVENT_QUEUE_SLOTS],

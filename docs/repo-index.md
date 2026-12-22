@@ -10,4 +10,4 @@ The snippets must come with line number for where to paste or replace, and snipp
 
 | Subsystem | Rust | C | Tests | Overview |
 |---|---|---|---|---|
-| Events | `src/game/event.rs`; C facade and active ring: `src/game/d_event.rs` | Declaration: `dmc/src/d_event.h`; dispatch: `dmc/src/doom/d_main.c` | Tests in `src/game/event.rs` and `src/game/d_event.rs` | [Input event path](game-technical-overview.md#input-event-path) |
+| Events | Queue: `src/game/event.rs`; C facade: `src/game/d_event.rs` (`D_PostEvent`, `D_PopEvent`) | Declaration: `dmc/src/d_event.h`; producers: `dmc/src/i_input.c`, `i_joystick.c`, `i_video.c`; dispatch: `dmc/src/doom/d_main.c` (`D_ProcessEvents`) | Tests in `src/game/event.rs` and `src/game/d_event.rs` | [Input event path](game-technical-overview.md#input-event-path) |
