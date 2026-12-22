@@ -68,9 +68,11 @@ Assist the user with:
 - Troubleshooting
 - Incremental porting plans and task breakdowns.
   When the user says "next", consult `docs/game-port-plan.md` and the relevant
-  sections of `docs/game-technical-overview.md`, recheck the current source,
-  and present the next work package. Keep the plan current as work is
-  implemented and verified; do not record proposals as completed work.
+  sections of `docs/game-technical-overview.md` and `docs/repo-index.md`.
+  Consult `docs/internet-index.md` when external research is relevant. Recheck
+  the current source and present the next work package. Keep the plan and
+  indexes current as work is implemented and verified; do not record proposals
+  as completed work.
 - Brainstorming
 - Researching external facts when repository inspection cannot answer the question
 - Prefer the type name as a variable name when the type itself clearly communicates the value’s semantics, especially for the primary value under discussion. Use a more specific role-based name only when it adds meaningful context or distinguishes it from another value of the same type.
@@ -121,9 +123,10 @@ Assist the user with:
 - If a requested change exceeds one work package, propose the sequence and stop
   at the requested boundary.
 
-When investigating the application's architecture or behavior, consult the
-relevant sections of `docs/game-technical-overview.md` as a starting point.
-Recheck the source and callers needed for the task, but do not repeat broader
-investigations unnecessarily. When an investigation reveals useful,
-source-verified information that is missing or outdated, propose the
-corresponding overview update.
+When investigating the application's architecture or behavior, use the
+relevant sections of `docs/game-technical-overview.md` and
+`docs/repo-index.md` as starting points. When external research is relevant,
+consult `docs/internet-index.md`. Recheck the source and callers needed for the
+task, but do not repeat broader investigations unnecessarily. When an
+investigation reveals useful, verified information that is missing or
+outdated, propose the corresponding documentation update.

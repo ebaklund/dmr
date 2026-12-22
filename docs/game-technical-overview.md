@@ -1,0 +1,187 @@
+
+# Game Technical Overview
+
+This document summarizes how the application works, including its subsystems,
+behavior, data flow, shared state, and C/Rust boundaries. It supports
+investigation, maintenance, and porting. The source remains authoritative:
+recheck cited code and callers before relying on a claim.
+
+The existing coverage focuses on game flow and input. Expand the overview as
+other parts of the application are investigated and verified.
+
+## Why this area needs end-to-end tracing
+
+Gameplay flow is distributed across event responders, deferred actions, state-specific tickers, and shared global state. A function that requests a transition may only set an action; another part of the tick loop performs the transition later. Similarly, an input may be consumed by an earlier responder and never reach gameplay handling.
+
+When investigating a behavior, trace:
+
+1. Where the event enters the application and which responders receive it, in order.
+2. Which responder consumes it, and the conditions under which it returns early.
+3. Any flags, commands, or deferred actions it sets.
+4. Where the game loop processes those values and changes persistent state.
+5. Which state-specific ticker/drawer runs afterward.
+6. Callers, shared state, and available tests before proposing a Rust port.
+
+## Source map and architecture boundary
+
+- Rust application entry and C startup call: `src/app/app.rs`, `src/game/d_game.rs`.
+- C build configuration: `build.rs` compiles C files from `dmc/src`,
+  `dmc/src/doom`, `dmc/opl`, and `dmc/pcsound`. It also adds
+  `dmc/textscreen` as an include directory.
+- Legacy game loop and event dispatch: `dmc/src/doom/d_main.c`.
+- Core state and deferred-action declarations: `dmc/src/doom/doomdef.h`.
+- Gameplay actions, command building, event responder, and ticker: `dmc/src/doom/g_game.c`.
+- Menu and menu responder: `dmc/src/doom/m_menu.c`.
+- Automap responder: `dmc/src/doom/am_map.c`.
+- HUD/chat responder: `dmc/src/doom/hu_stuff.c`.
+- Status-bar responder and many cheat sequences: `dmc/src/doom/st_stuff.c`.
+- Intermission progression: `dmc/src/doom/wi_stuff.c`.
+- Finale input, ticker, and finale stages: `dmc/src/doom/f_finale.c`.
+- Default keyboard bindings: `dmc/src/m_controls.c`; bindings may be changed through configuration.
+
+Rust currently calls the C `D_DoomMain` entry point through FFI. Therefore, finding Rust wrappers or an `extern "C"` function does not by itself establish which implementation is linked or used. Check the build inputs, declarations, symbol definitions, and actual link/build behavior when investigating an FFI boundary.
+
+## Core game states and separate state machines
+
+The `gamestate_t` enum in `dmc/src/doom/doomdef.h` contains four core states:
+
+| State | Role |
+|---|---|
+| `GS_LEVEL` | Active level, including gameplay demo playback; HUD/status bar and optional automap. |
+| `GS_INTERMISSION` | Completion tally and next-map presentation. |
+| `GS_FINALE` | Finale text and artwork. |
+| `GS_DEMOSCREEN` | Title/help/credit pages in the attract sequence. |
+
+Do not conflate these with:
+
+- **Deferred `gameaction_t` values** (`ga_*`): requests processed by `G_Ticker`; they are not core states.
+- **Menu state** (`menuactive`, current menu, prompt state): an overlay and its own navigation flow.
+- **Automap state** (`automapactive` and related map controls): a mode within level play.
+- **Pause state** (`paused` and pause command): a flag affecting simulation/sound, not a `gamestate_t`.
+- **Intermission substate**: tally/map-show phases managed inside `wi_stuff.c`.
+- **Finale substate**: text and artwork stages are entered by the current
+  finale logic. Cast handlers exist, but no current transition enters the cast
+  stage (`dmc/src/doom/f_finale.c`).
+- **Player state** (`PST_*`): per-player lifecycle, separate from the overall game state.
+
+### Main transition path
+
+```mermaid
+stateDiagram-v2
+    [*] --> GS_DEMOSCREEN: normal startup without autostart
+    [*] --> GS_LEVEL: autostart, netgame, or demo playback
+
+    GS_DEMOSCREEN --> GS_LEVEL: new game or attract demo starts
+    GS_LEVEL --> GS_DEMOSCREEN: attract demo ends
+
+    GS_LEVEL --> GS_LEVEL: load/reload map
+    GS_LEVEL --> GS_INTERMISSION: completion action processed
+
+    GS_INTERMISSION --> GS_LEVEL: world-done action loads next map
+    GS_INTERMISSION --> GS_FINALE: victory action starts finale
+
+    GS_FINALE --> GS_DEMOSCREEN: confirmed End Game may schedule title
+```
+
+The diagram omits game-mode-specific progression and menu overlays. Verify any particular edge in its source path before relying on it.
+
+### Transition trace
+
+- **Startup:** `D_DoomMain` calls `G_InitNew` for autostart/netgame or `D_StartTitle` otherwise (`dmc/src/doom/d_main.c`, near the end of `D_DoomMain`).
+- **Attract sequence:** `D_StartTitle` schedules advancement.
+  `D_DoAdvanceDemo` selects a page or schedules a demo. Demo playback enters
+  `GS_LEVEL`; when an ordinary attract demo ends, advancement returns to a page
+  in `GS_DEMOSCREEN`. Single-demo playback exits instead (`dmc/src/doom/d_main.c`,
+  `g_game.c`).
+- **New game:** menu selection calls `G_DeferedInitNew`, which stores parameters and sets `ga_newgame`. `G_Ticker` processes the action; `G_DoNewGame`/`G_InitNew` lead to `G_DoLoadLevel`, which sets `GS_LEVEL` (`dmc/src/doom/m_menu.c`, `g_game.c`).
+- **Level completion:** callers such as exit-line, boss-death, or timed-level logic may call `G_ExitLevel`, which sets `ga_completed`. `G_Ticker` invokes `G_DoCompleted`, which collects completion data and sets `GS_INTERMISSION` (`dmc/src/doom/p_spec.c`, `p_enemy.c`, `g_game.c`).
+- **Intermission progression:** `WI_Ticker` advances intermission phases. In
+  ordinary single-player intermissions, the completed tally waits for attack or
+  use input. On map 8, `WI_drawStats` sets the advancement flag when it draws
+  the completed tally. If drawing is suppressed, automatic advancement can
+  wait until drawing resumes or input triggers it. Progression calls
+  `G_WorldDone`, which sets `ga_victory` on map 8 and `ga_worlddone` otherwise.
+  `G_Ticker` processes the action: world-done loads the next map; victory calls
+  `F_StartFinale` (`dmc/src/doom/wi_stuff.c`, `g_game.c`, `f_finale.c`).
+
+- **End Game/Quit:** menu callbacks implement these actions (`dmc/src/doom/m_menu.c`). Trace the callback and confirmation response; opening or closing the menu alone does not change `gamestate`.
+
+## Input event path
+
+### Queue and FFI boundary
+- C input producers in `dmc/src/i_input.c`, `i_joystick.c`, and `i_video.c`
+  call `D_PostEvent`. Its declaration and `D_PopEvent`'s declaration are in
+  `dmc/src/d_event.h`; both implementations are in `src/game/d_event.rs`.
+- The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
+  unconsumed posts make head equal tail, so the queue appears empty. A popped
+  event points into ring storage and can be overwritten by a later post.
+- `EventQueue<T>` in `src/game/event.rs` is separate from that running queue.
+  Its tests do not verify the C-facing queue.
+- `VecDeque` supplies an idiomatic FIFO, but it grows rather than reproducing
+  the ring's overflow behavior, and `pop_front` returns a value rather than a
+  pointer into ring storage. Account for these differences before integration.
+- C's `event_t` contains an enum and five integers. The FFI `Event` contains
+  six `i32`s. `#[repr(C)]` alone does not establish that their layouts agree on
+  every target. `D_PostEvent` currently copies the entire event, but some C
+  producers leave fields uninitialized. Reading those fields as Rust integers
+  is an existing undefined-behavior risk. The Rust tests use fully initialized
+  events and do not cover that C input path.
+- The `d_event.rs` tests exercise the Rust FFI functions, not calls from C.
+  Tests accessing their shared queue must use the same `serial(event_queue)` key.
+- `D_ProcessEvents` returns without popping events when `storedemo` is true.
+
+### Responder chain
+`D_ProcessEvents` in `dmc/src/doom/d_main.c` processes the event queue in this order:
+
+1. `M_Responder(ev)`. If it returns true, the event is consumed and processing continues with the next event.
+2. `G_Responder(ev)`, only if the menu responder did not consume the event.
+
+Within `G_Responder`, spy-mode and demo/title handling can return before the
+state-specific responders. Otherwise, in `GS_LEVEL`, it tries the HUD/chat,
+status-bar, and automap responders before general gameplay handling. In
+`GS_FINALE`, it tries `F_Responder`. Check each caller's control flow: a
+false return does not necessarily mean another handler will be called.
+
+For any key-action report or port, record at least:
+
+| Field | Question |
+|---|---|
+| Event | What is the event type, and which payload fields are relevant? For key-down, distinguish the key code (`data1`), localized character (`data2`), and typed character (`data3`). |
+| Context | Which `gamestate` and overlay/substate are active? |
+| Binding | What is the configured variable, and what is its current/default value? |
+| Routing | Which responders run first? Which one consumes the event? |
+| Effect | Does it change state immediately, queue an action, set a flag, or build a tic command? |
+| Follow-through | Where is the queued action/flag processed? What state changes afterward? |
+
+Do not equate a key binding with a guaranteed action: the same key can be intercepted by a menu, chat, automap, status bar, or finale handler. In responder chains, check whether each handler returns true (consumed) or false (continue).
+
+## Input behavior entry points
+
+Use these as starting points, not as a complete key catalog:
+
+- **Menu navigation, menu shortcuts, and prompt callbacks:** `M_Responder` and menu callback functions in `dmc/src/doom/m_menu.c`. Defaults are in `dmc/src/m_controls.c`.
+- **Demo-screen/playback input:** `G_Responder` in `dmc/src/doom/g_game.c`, including its demo/title menu activation path.
+- **Gameplay input:** `G_Responder` records keys and special events; `G_BuildTiccmd` converts held keys into movement/buttons. Inspect both to understand whether an input is an immediate action or a command applied on a later game tic.
+- **Pause:** key handling sets `sendpause`. `G_BuildTiccmd` normally converts
+  it to a pause command, which `G_Ticker` processes. It suppresses the command
+  when the menu is active, a demo is being recorded, and the game is already
+  paused (`dmc/src/doom/g_game.c`).
+- **Automap:** `AM_Responder` in `dmc/src/doom/am_map.c`; map bindings are in `dmc/src/m_controls.c`. Check whether the map is active, following the player, or in overlay mode before assuming a pan/zoom key is consumed.
+- **Chat and HUD:** `HU_Responder` in `dmc/src/doom/hu_stuff.c`; check `chat_on` and network/player conditions.
+- **Cheats:** many cheat sequences are recognized in `ST_Responder` in
+  `dmc/src/doom/st_stuff.c`. They can mutate player state; whether they consume
+  the key event depends on the return path.
+- **Finale cast:** `F_Responder` delegates to `F_CastResponder` when
+  `finalestage` is `F_STAGE_CAST`. The cast handlers exist, but the current
+  source has no transition into that stage (`dmc/src/doom/f_finale.c`).
+- **Menus and controller/mouse navigation:** `M_Responder` can translate joystick and mouse input into menu actions; keyboard-only analysis will not cover all menu transitions.
+
+## Porting and verification guidance
+
+- Keep **event recognition**, **action scheduling**, and **action execution** distinct when porting. A C handler that sets `gameaction` is not equivalent to the function that later executes that action.
+- Identify shared globals read/written by the function, including state variables, player state, menu flags, and demo/network flags. Decide explicitly how the Rust port will represent and access them.
+- At an FFI boundary, verify argument layout, integer widths, ownership/lifetime, nullability, symbol definition, and which implementation the linker selects. Do not infer ABI compatibility from a successful run alone.
+- Preserve responder ordering and “consumed” behavior. A change in return value can cause the same event to trigger another handler.
+- Prefer focused tests for state transitions and key routing. Where global state makes unit testing difficult, isolate a small pure decision function or define an explicit integration validation step.
+- Run the narrowest useful test/build first, then broader validation. The README documents the project’s Cargo build/run steps and SDL/WAD prerequisites; do not assume a WAD is needed for compile-only tests.
+- Record uncertain or mode-dependent behavior as such. Update this document only after checking the current implementation and its callers; source code remains authoritative.

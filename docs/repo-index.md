@@ -1,0 +1,13 @@
+
+# Purpose
+This file is intended to serve as an index into the project repo to reduce search work. This file shall be keept as a compact navigation table: subsystem, key Rust and C paths, important declarations or entry points, relevant tests, and the corresponding overview section. It should point to details, not restate them.
+
+## Recap
+When the user asks for a "recap", it is expected that the agent evaluate if there is new information that should be cached in this file. If there is, the new information must be presentes as cut-and-paste snippets for the user.
+The snippets must come with line number for where to paste or replace, and snippets must be presented in descending order with respect to line number.
+
+## Index
+
+| Subsystem | Rust | C | Tests | Overview |
+|---|---|---|---|---|
+| Events | `src/game/event.rs`; C facade and active ring: `src/game/d_event.rs` | Declaration: `dmc/src/d_event.h`; dispatch: `dmc/src/doom/d_main.c` | Tests in `src/game/event.rs` and `src/game/d_event.rs` | [Input event path](game-technical-overview.md#input-event-path) |
