@@ -14,12 +14,18 @@ or implementing a work package.
 
 When asked for the next work package:
 
-1. Check the current source and this plan. Do not assume that an earlier
-   proposal has been implemented or verified.
+When asked for the next work package:
+
+1. Read the current checkpoint and the relevant sections of
+   `docs/game-technical-overview.md` and `docs/repo-index.md`. Do not assume
+   that an earlier proposal has been implemented or verified.
 2. Continue the active workstream unless a prerequisite or a more urgent
    compatibility or safety issue must be addressed first.
-3. Identify the C behavior, its callers, shared state, and existing tests.
-   Separate distinct responsibilities before designing the Rust boundary.
+3. Recheck the current source, C behavior, callers, shared state, and tests
+   relevant to the selected package. Separate distinct responsibilities before
+   designing the Rust boundary. Expand the investigation when needed, but do
+   not repeat a broad trace merely to reconstruct information already recorded
+   in the documentation. Apply the same restriction to delegated work.
 4. Identify the capability needed. Consider the standard library, existing
    dependencies, and suitable established libraries before proposing custom
    code. Check behavioral differences, not just API similarity.
@@ -91,6 +97,8 @@ For events, the intended separation is:
   connected to the C-facing queue.
 - `src/game/event.rs` also defines a Rust `Event` enum with variant-specific
   payloads. It is not yet connected to the C facade or active queue.
+- `src/game/d_event.rs` defines a C-facing `EventType`, currently used by the
+  quit-event test but not yet used to convert events at the boundary.
 - `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
   events to the menu first, and sends unconsumed events to gameplay.
 - The existing tests cover the Rust queue and Rust calls to the facade.

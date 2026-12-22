@@ -6,6 +6,16 @@ use std::mem::MaybeUninit;
 use std::ptr;
 
 #[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventType {
+    KeyDown,
+    KeyUp,
+    Mouse,
+    Joystick,
+    Quit,
+}
+
+#[repr(C)]
 #[derive(Default, Copy, Clone)]
 pub struct Event {
     _data: [i32; 6],
@@ -42,7 +52,7 @@ pub extern "C" fn D_PopEvent() -> *const Event {
 #[cfg(test)]
 #[cfg(test)]
 mod tests {
-    use super::{D_PopEvent, D_PostEvent, Event};
+    use super::{D_PopEvent, D_PostEvent, Event, EventType};
     use serial_test::serial;
     use std::mem::MaybeUninit;
     use std::ptr;
@@ -93,7 +103,7 @@ mod tests {
     #[serial(event_queue)]
     fn quit_event_without_payload_is_delivered() {
         let mut event = MaybeUninit::<Event>::uninit();
-        let event_type = 4; // ev_quit in dmc/src/d_event.h
+        let event_type = EventType::Quit as i32;
 
         unsafe {
             ptr::addr_of_mut!((*event.as_mut_ptr())._data)
