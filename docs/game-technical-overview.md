@@ -121,11 +121,11 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   the ring's overflow behavior, and `pop_front` returns a value rather than a
   pointer into ring storage. Account for these differences before integration.
 - C's `event_t` contains an enum and five integers. The FFI `Event` contains
-  six `i32`s. `#[repr(C)]` alone does not establish that their layouts agree on
-  every target. Some C producers leave fields uninitialized; the facade copies
-  events as potentially uninitialized storage rather than reading every field
-  as a Rust integer. Consumers must still avoid reading uninitialized fields.
-  The Rust tests do not cover the C input paths.
+  an `i32` type field and five `MaybeUninit<i32>` payload fields. Some C
+  producers leave payload fields uninitialized; the ring copies the event
+  without reading them. `#[repr(C)]` alone does not establish C/Rust layout
+  compatibility on every target. Consumers must still avoid reading
+  uninitialized fields. The Rust tests do not cover the C input paths.
 - The C-facing `EventType` mirrors the event kinds in `d_event.h`.
   `TryFrom<i32>` uses `num-derive` to recognize its variants and returns the
   raw value for an unknown type. The active queue does not use this conversion;
@@ -137,6 +137,9 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   Tests accessing their shared queue must use the same `serial(event_queue)` key.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
   joystick button masks can therefore affect its modifier handling.
+- `M_Responder` consumes quit events before `G_Responder` is called, including
+  in `testcontrols` mode. Queued quit events therefore do not reach
+  `HU_Responder` through `D_ProcessEvents`.
 - Automap also sends synthetic `event_t` values directly to `ST_Responder`;
   those notifications do not pass through the input queue.
 - `D_ProcessEvents` returns without popping events when `storedemo` is true.

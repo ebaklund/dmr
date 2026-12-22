@@ -98,7 +98,9 @@ For events, the intended separation is:
 - `src/game/event.rs` also defines a Rust `Event` enum with variant-specific
   payloads. It is not yet connected to the C facade or active queue.
 - `src/game/d_event.rs` defines a C-facing `EventType` and a `TryFrom<i32>`
-  conversion based on `num-derive`. The active queue does not use the conversion.
+  conversion based on `num-derive`. Its C-facing `Event` represents each
+  payload field as `MaybeUninit<i32>` and has an unsafe `try_to_rust`
+  conversion. Neither conversion is used by the active queue.
 - `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
   events to the menu first, and sends unconsumed events to gameplay.
 - The existing tests cover the Rust queue and Rust calls to the facade.

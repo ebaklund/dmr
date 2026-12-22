@@ -1,5 +1,5 @@
 #![allow(non_upper_case_globals)]
-
+use crate::game::event::Event as RustEvent;
 use std::mem::MaybeUninit;
 use std::ptr;
 
@@ -34,6 +34,48 @@ pub struct Event {
     data5: MaybeUninit<i32>,
 }
 
+impl Event {
+    /// Converts the C-facing representation to an idiomatic Rust event.
+    ///
+    /// # Safety
+    ///
+    /// For a key-down or mouse event, `data1` through `data3` must be
+    /// initialized. For a key-up event, `data1` must be initialized. For a
+    /// joystick event, all five payload fields must be initialized.
+    pub unsafe fn try_to_rust(&self) -> Result<RustEvent, i32> {
+        let event_type = EventType::try_from(self.event_type)?;
+
+        // The caller guarantees initialization of the fields used here.
+        let event = unsafe {
+            match event_type {
+                EventType::KeyDown => RustEvent::KeyDown {
+                    key: self.data1.assume_init(),
+                    localized_key: self.data2.assume_init(),
+                    typed_char: self.data3.assume_init(),
+                },
+                EventType::KeyUp => RustEvent::KeyUp {
+                    key: self.data1.assume_init(),
+                },
+                EventType::Mouse => RustEvent::Mouse {
+                    buttons: self.data1.assume_init(),
+                    x: self.data2.assume_init(),
+                    y: self.data3.assume_init(),
+                },
+                EventType::Joystick => RustEvent::Joystick {
+                    buttons: self.data1.assume_init(),
+                    x: self.data2.assume_init(),
+                    y: self.data3.assume_init(),
+                    strafe: self.data4.assume_init(),
+                    look: self.data5.assume_init(),
+                },
+                EventType::Quit => RustEvent::Quit,
+            }
+        };
+
+        Ok(event)
+    }
+}
+
 static mut eventhead: usize = 0;
 static mut eventtail: usize = 0;
 static mut events: [MaybeUninit<Event>; EVENT_QUEUE_SLOTS] =
@@ -64,7 +106,7 @@ pub extern "C" fn D_PopEvent() -> *const Event {
 #[cfg(test)]
 #[cfg(test)]
 mod tests {
-    use super::{D_PopEvent, D_PostEvent, Event, EventType};
+    use super::{D_PopEvent, D_PostEvent, Event, EventType, RustEvent};
     use serial_test::serial;
     use std::mem::MaybeUninit;
 
@@ -166,5 +208,105 @@ mod tests {
             EventType::Quit as i32
         );
         assert!(D_PopEvent().is_null());
+    }
+    fn event_with_type(event_type: i32) -> Event {
+        Event {
+            event_type,
+            data1: MaybeUninit::uninit(),
+            data2: MaybeUninit::uninit(),
+            data3: MaybeUninit::uninit(),
+            data4: MaybeUninit::uninit(),
+            data5: MaybeUninit::uninit(),
+        }
+    }
+
+    #[test]
+    fn key_press_preserves_key_and_characters() {
+        let key = i32::from(b'a');
+        let localized_key = i32::from(b'q');
+        let typed_char = i32::from(b'Q');
+        let event = Event {
+            data1: MaybeUninit::new(key),
+            data2: MaybeUninit::new(localized_key),
+            data3: MaybeUninit::new(typed_char),
+            ..event_with_type(EventType::KeyDown as i32)
+        };
+
+        assert_eq!(
+            unsafe { event.try_to_rust() },
+            Ok(RustEvent::KeyDown {
+                key,
+                localized_key,
+                typed_char,
+            })
+        );
+    }
+
+    #[test]
+    fn key_release_preserves_key() {
+        let key = i32::from(b'a');
+        let event = key_up(key);
+
+        assert_eq!(unsafe { event.try_to_rust() }, Ok(RustEvent::KeyUp { key }));
+    }
+
+    #[test]
+    fn mouse_input_preserves_buttons_and_movement() {
+        let buttons = i32::MAX;
+        let x = 12;
+        let y = -4;
+        let event = Event {
+            data1: MaybeUninit::new(buttons),
+            data2: MaybeUninit::new(x),
+            data3: MaybeUninit::new(y),
+            ..event_with_type(EventType::Mouse as i32)
+        };
+
+        assert_eq!(
+            unsafe { event.try_to_rust() },
+            Ok(RustEvent::Mouse { buttons, x, y })
+        );
+    }
+
+    #[test]
+    fn joystick_input_preserves_buttons_and_axes() {
+        let buttons = i32::MAX;
+        let x = 12;
+        let y = -4;
+        let strafe = 7;
+        let look = -3;
+        let event = Event {
+            data1: MaybeUninit::new(buttons),
+            data2: MaybeUninit::new(x),
+            data3: MaybeUninit::new(y),
+            data4: MaybeUninit::new(strafe),
+            data5: MaybeUninit::new(look),
+            ..event_with_type(EventType::Joystick as i32)
+        };
+
+        assert_eq!(
+            unsafe { event.try_to_rust() },
+            Ok(RustEvent::Joystick {
+                buttons,
+                x,
+                y,
+                strafe,
+                look,
+            })
+        );
+    }
+
+    #[test]
+    fn quit_input_requires_no_payload() {
+        let event = event_with_type(EventType::Quit as i32);
+
+        assert_eq!(unsafe { event.try_to_rust() }, Ok(RustEvent::Quit));
+    }
+
+    #[test]
+    fn unknown_event_type_is_rejected_without_reading_payload() {
+        let event = event_with_type(i32::MIN);
+
+        assert_eq!(unsafe { event.try_to_rust() }, Err(i32::MIN));
     }
 }

@@ -18,6 +18,10 @@ ported and verified.
   through FFI. Much of the runtime behavior therefore still comes from C.
 - When investigating or porting behavior, trace the C function and its callers,
   shared state, and tests before designing the Rust replacement.
+- Changes to legacy C are welcome when they have a concrete benefit, including
+  removing verified dead code or simplifying and accelerating the port. Do not
+  assume C files are read-only or defer such changes until their behavior has
+  been ported. Keep changes focused and verify their effect.
 - Rust functions exposed to C with `extern "C"` are temporary compatibility
   facades. Prefer an idiomatic Rust API as the final implementation, and migrate
   callers away from the facade as the C dependency is retired.
@@ -116,6 +120,16 @@ Assist the user with:
   domain-specific libraries when they may offer a better fit. Compare relevant
   alternatives for suitability, compatibility, complexity, and dependency cost.
   Explain why a custom or lower-level solution is preferable when proposing one.
+- Before proposing code that depends on safety or compatibility assumptions,
+  identify those assumptions and establish where each one is enforced in the
+  actual calling path. Do not treat a documented precondition or a unit test as
+  enforcement. If a required guarantee is not established, propose its
+  prerequisite first rather than presenting the dependent code as ready to use.
+- Before proposing a change, identify the concrete problem it solves or the
+  capability it enables, and check whether the existing behavior already
+  satisfies that need. Call a change a prerequisite only when it is required
+  by an identified later step. If its benefit is speculative, investigate
+  further instead of presenting it as necessary work.
 - Before proposing or reviewing changes, recheck the current project files.
   Verify that snippets, paths, declarations, imports, call sites, and validation
   commands agree with the existing and proposed structure. Do not assume that
