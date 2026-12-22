@@ -101,20 +101,19 @@ For events, the intended separation is:
   These conversions are not used by the active queue.
 - `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
   events to the menu first, and sends unconsumed events to gameplay.
-- The existing tests cover the Rust queue and Rust calls to the facade.
-  They do not by themselves establish compatibility with C producers.
+- `I_UpdateJoystick` uses a by-value posting interface. A temporary C adapter
+  constructs an `event_t` and forwards it to the existing ring.
+- Tests cover the Rust queue and facade. The joystick adapter test also calls C,
+  but does not exercise SDL or `I_UpdateJoystick`.
 
 **Before connecting `VecDeque<Event>` to the live path:**
 
-- Establish layout and discriminant agreement between the C declaration and
-  the Rust facade. Check that live producers initialize every field read on
-  conversion and that reconstructed events supply every field read by C.
-- Decide how the facade handles values that `try_to_rust` cannot represent.
-  The current ring copies events without validating their type; all current
-  game producers post known kinds.
-- Preserve the ring's overflow behavior or obtain approval for a behavior
-  change. `VecDeque` grows and does not implement that contract.
-  `D_PopEvent` now writes into caller-provided storage.
+- Migrate C producers to variant-specific, by-value posting calls. Design the
+  C output boundary so reconstructed events supply the fields responders read.
+- Account for unknown types while the raw posting interface remains. Current
+  game producers post only known kinds.
+- Integrate the growing `VecDeque<Event>` without reproducing the ring's
+  overflow behavior. `D_PopEvent` currently writes into caller-provided storage.
 - Select the next independently verifiable step from the unresolved items.
   Keep representation, transport, dispatch, and game-loop policy separate;
   do not combine queue integration with dispatcher migration.

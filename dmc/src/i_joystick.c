@@ -364,16 +364,12 @@ void I_UpdateJoystick(void)
 {
     if (joystick != NULL)
     {
-        event_t ev;
+        int buttons = GetButtonsState();
+        int x = GetAxisState(joystick_x_axis, joystick_x_invert);
+        int y = GetAxisState(joystick_y_axis, joystick_y_invert);
+        int strafe = GetAxisState(joystick_strafe_axis, joystick_strafe_invert);
+        int look = GetAxisState(joystick_look_axis, joystick_look_invert);
 
-        ev.type = ev_joystick;
-        ev.data1 = GetButtonsState();
-        ev.data2 = GetAxisState(joystick_x_axis, joystick_x_invert);
-        ev.data3 = GetAxisState(joystick_y_axis, joystick_y_invert);
-        ev.data4 = GetAxisState(joystick_strafe_axis, joystick_strafe_invert);
-        ev.data5 = GetAxisState(joystick_look_axis, joystick_look_invert);
-
-        D_PostEvent(&ev);
+        D_PostJoystickEvent(buttons, x, y, strafe, look);
     }
 }
-

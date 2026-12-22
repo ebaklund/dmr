@@ -103,21 +103,23 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ## Input event path
 
 ### Queue and FFI boundary
-- C input producers in `dmc/src/i_input.c`, `i_joystick.c`, and `i_video.c`
-  call `D_PostEvent`. Its declaration and `D_PopEvent`'s declaration are in
-  `dmc/src/d_event.h`; both implementations are in `src/game/d_event.rs`.
+- C input producers in `dmc/src/i_input.c` and `i_video.c` call `D_PostEvent`
+  in `src/game/d_event.rs`. `I_UpdateJoystick` calls `D_PostJoystickEvent` in
+  `dmc/src/d_event.c`, which forwards to `D_PostEvent`. Both posting functions
+  and `D_PopEvent` are declared in `dmc/src/d_event.h`; `D_PopEvent` is
+  implemented in `src/game/d_event.rs`.
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
   unconsumed posts make head equal tail, so the queue appears empty.
   `D_PopEvent` copies an event into caller-provided storage.
 - `EventQueue` in `src/game/event.rs` is a `VecDeque<Event>`, separate from
   the running queue. Its tests do not verify the C-facing queue.
-- `VecDeque` supplies an idiomatic FIFO, but it grows rather than reproducing
-  the ring's overflow behavior. Account for this before integration.
+- `VecDeque` supplies a growing FIFO. Integrating it will intentionally replace
+  the ring's behavior of losing pending events when it fills.
 - C's `event_t` contains an `int` type field and five `int` payload fields.
   The FFI `CEvent` uses `c_int` and five `MaybeUninit<c_int>` payload fields.
   Some C producers leave payload fields uninitialized; the ring copies the
-  event without reading them. The independently declared event type values
-  still need to agree. The Rust tests do not cover the C input paths.
+  event without reading them. The existing conversions require the independently
+  declared C and Rust event type values to agree.
 - The C-facing `EventType` mirrors the event kinds in `d_event.h`.
   `TryFrom<i32>` uses `num-derive` to recognize its variants and returns the
   raw value for an unknown type. The active queue does not use this conversion;
@@ -135,11 +137,12 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   | `I_HandleKeyboardEvent` (`i_input.c`) | `data1`–`data3`; key-up sets `data2` and `data3` to zero. |
   | `I_ReadMouse` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
   | `UpdateMouseButtonState`, `MapMouseWheelToButtons` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` remain zero because the events have static storage. |
-  | `I_UpdateJoystick` (`i_joystick.c`) | All five payload fields. |
+  | `D_PostJoystickEvent` (`d_event.c`), called by `I_UpdateJoystick` | All five payload fields. |
   | Queued quit in `I_GetEvent` (`i_video.c`) | None. |
 
-- The `d_event.rs` tests exercise the Rust FFI functions, not calls from C.
-  Tests accessing their shared queue must use the same `serial(event_queue)` key.
+- `joystick_events_are_delivered_with_buttons_and_axes` calls the C adapter
+  and the Rust queue; it does not exercise SDL or `I_UpdateJoystick`.
+  Tests accessing the shared queue use the same `serial(event_queue)` key.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
   joystick button masks can therefore affect its modifier handling.
 - `M_Responder` consumes quit events before `G_Responder` is called, including

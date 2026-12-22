@@ -175,6 +175,17 @@ mod tests {
     use serial_test::serial;
     use std::mem::MaybeUninit;
 
+    extern "C" {
+        #[link_name = "D_PostJoystickEvent"]
+        fn post_joystick_event(
+            buttons: std::ffi::c_int,
+            x: std::ffi::c_int,
+            y: std::ffi::c_int,
+            strafe: std::ffi::c_int,
+            look: std::ffi::c_int,
+        );
+    }
+
     #[test]
     fn event_types_are_identified() {
         for event_type in [
@@ -204,6 +215,36 @@ mod tests {
             data4: MaybeUninit::uninit(),
             data5: MaybeUninit::uninit(),
         }
+    }
+
+    #[test]
+    #[serial(event_queue)]
+    fn joystick_events_are_delivered_with_buttons_and_axes() {
+        let buttons = i32::MAX;
+        let x = 12;
+        let y = -4;
+        let strafe = 7;
+        let look = -3;
+        let mut output = MaybeUninit::<CEvent>::uninit();
+
+        unsafe { post_joystick_event(buttons, x, y, strafe, look) };
+
+        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
+        assert_eq!(event, output.as_mut_ptr());
+
+        let event = unsafe { output.assume_init() };
+        assert_eq!(event.event_type, EventType::Joystick as i32);
+        assert_eq!(
+            unsafe { event.try_to_rust() },
+            Ok(Event::Joystick {
+                buttons,
+                x,
+                y,
+                strafe,
+                look,
+            })
+        );
+        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
     }
 
     #[test]
