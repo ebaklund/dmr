@@ -92,13 +92,16 @@ For events, the intended separation is:
 - `src/game/event.rs` defines the variant-specific `Event` and
   `EventQueue = VecDeque<Event>`.
 - `src/game/d_event.rs` owns the live thread-local queue during a session.
-  The five posting facades push typed events; `D_PopEvent` uses the C output
-  initializers. The old ring and raw `D_PostEvent` interface are gone.
+  The five posting facades push typed events; Rust drains the queue and uses
+  C output initializers before dispatch. The old ring and raw `D_PostEvent`
+  interface are gone.
 - `DGame::main` activates the queue before entering C. An atomic guard rejects
   a second active session; facade calls without a queue on their thread abort.
-- `D_ProcessEvents` retains its `storedemo` check and menu-first dispatch.
-- Integration tests cover the facades, mixed-type FIFO, a large burst, and
-  second-session rejection. Their presence does not establish that they pass.
+- C `D_ProcessEvents` retains the `storedemo` check. Rust drains the queue;
+  C `D_DispatchEvent` retains menu-first responder ordering.
+- Integration tests cover the facades, FIFO, a large burst, second-session
+  rejection, and posting during queue processing. The processing test does not
+  exercise the C callback or responder policy.
 
 **Outstanding:**
 
@@ -107,7 +110,8 @@ For events, the intended separation is:
 - Preserve the C initializer contracts while C dispatch remains, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
   independently declared C and Rust event tags agree.
-- Migrate dispatch separately, preserving responder order and `storedemo`.
+- Finish migrating dispatch, preserving responder order and `storedemo`.
+  Retire `D_PopEvent` when its remaining test callers no longer need it.
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.

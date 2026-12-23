@@ -104,24 +104,25 @@ int show_diskicon = 1;
 
 char* nervewadfile = NULL;
 
+void D_DispatchEvent(event_t *event)
+{
+  if (!M_Responder(event))
+    G_Responder(event);
+}
+
+extern void D_ProcessQueuedEvents(void);
+
 //
 // D_ProcessEvents
-// Send all the events of the given timestamp down the responder chain
+// Send pending events down the responder chain.
 //
 void D_ProcessEvents(void)
 {
-  event_t event;
-
   // IF STORE DEMO, DO NOT ACCEPT INPUT
   if (storedemo)
     return;
 
-  while (D_PopEvent(&event) != NULL)
-  {
-    if (M_Responder(&event))
-      continue;  // menu ate the event
-    G_Responder(&event);
-  }
+  D_ProcessQueuedEvents();
 }
 
 //

@@ -1,6 +1,6 @@
 use dmr::game::d_event::{
-    with_event_queue, write_c_event, CEvent, D_PopEvent, D_PostJoystickEvent, D_PostQuitEvent,
-    EventType,
+    process_queued_events, with_event_queue, write_c_event, CEvent, D_PopEvent,
+    D_PostJoystickEvent, D_PostKeyUpEvent, D_PostQuitEvent, EventType,
 };
 
 use dmr::game::event::Event;
@@ -371,4 +371,31 @@ fn active_event_queue_prevents_a_second_session_on_another_thread() {
         assert!(second_session.join().unwrap().is_err());
     };
     with_event_queue(run).unwrap();
+}
+
+#[test]
+#[serial(event_queue)]
+fn events_posted_during_processing_follow_pending_events() {
+    let first_key = i32::from(b'a');
+    let later_key = i32::from(b'b');
+    let first = Event::KeyUp { key: first_key };
+    let mut dispatched = Vec::new();
+
+    let run = || {
+        D_PostKeyUpEvent(first_key);
+        D_PostQuitEvent();
+
+        process_queued_events(|event| {
+            dispatched.push(event);
+            if event == first {
+                D_PostKeyUpEvent(later_key);
+            }
+        });
+    };
+    with_event_queue(run).unwrap();
+
+    assert_eq!(
+        dispatched,
+        [first, Event::Quit, Event::KeyUp { key: later_key },]
+    );
 }

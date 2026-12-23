@@ -27,6 +27,9 @@ extern "C" {
 
     #[link_name = "D_InitQuitEvent"]
     fn init_quit_event(event: *mut CEvent);
+
+    #[link_name = "D_DispatchEvent"]
+    fn dispatch_c_event(event: *mut CEvent);
 }
 
 #[repr(C)]
@@ -281,6 +284,23 @@ pub unsafe extern "C" fn D_PopEvent(output: *mut CEvent) -> *mut CEvent {
     };
     unsafe { write_c_event(event, output) };
     output
+}
+
+pub fn process_queued_events(mut dispatch: impl FnMut(Event)) {
+    while let Some(event) = with_active_queue(EventQueue::pop_front) {
+        dispatch(event);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn D_ProcessQueuedEvents() {
+    let mut output = MaybeUninit::<CEvent>::uninit();
+    let dispatch = |event| unsafe {
+        write_c_event(event, output.as_mut_ptr());
+        dispatch_c_event(output.as_mut_ptr());
+    };
+
+    process_queued_events(dispatch);
 }
 
 #[cfg(test)]

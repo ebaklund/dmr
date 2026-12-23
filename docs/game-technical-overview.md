@@ -115,9 +115,12 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - `with_event_queue` in `src/game/d_event.rs` owns a thread-local
   `VecDeque<Event>` for the session. An atomic guard permits only one active
   session across threads; another session attempt returns an error.
-- The five C posting facades push typed events into that queue. `D_PopEvent`
-  pops an event and calls its C initializer to write caller-provided storage.
-  The queue borrow ends before the initializer is called.
+- The five C posting facades push typed events into that queue.
+  `process_queued_events` pops one event at a time and releases the queue borrow
+  before invoking its callback. `D_ProcessQueuedEvents` writes each event with
+  its C initializer and calls `D_DispatchEvent`.
+- `D_PopEvent` also writes popped events through the C initializers. It remains
+  declared for C but is currently called only by Rust tests.
 - A posting or popping call without an active queue on its thread panics
   inside an `extern "C"` function and aborts the process. The traced game path
   calls these functions within the session; direct public calls can occur
@@ -145,9 +148,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - `From<Event>` does not provide the same output contract as the C
   initializers: for key-up it leaves `data2` and `data3` uninitialized.
 - `tests/d_event.rs` exercises the posting facades without input hardware,
-  mixed-type FIFO order, a large pending burst, and rejection of a second
-  session. Tests that decode output cannot safely detect every regression
-  involving an uninitialized field.
+  mixed-type FIFO order, a large pending burst, rejection of a second session,
+  and events posted during queue processing. The processing test does not
+  exercise the C dispatch callback or responder policy. Tests that decode
+  output cannot safely detect every uninitialized-field regression.
 - `joystick_event_preserves_buttons_and_axes` tests the C initializer without
   hardware, using button masks derived from the C control bindings.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
@@ -160,12 +164,14 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   `AM_MSGENTERED` in `data1`. `AM_Stop` sends an `ev_keydown` with
   `AM_MSGEXITED` in `data2`, so it enters key-down handling rather than the
   `AM_MSGEXITED` case in `ST_Responder`.
-- `D_ProcessEvents` returns without popping events when `storedemo` is true.
 
 ### Responder chain
-`D_ProcessEvents` in `dmc/src/doom/d_main.c` processes the event queue in this order:
 
-1. `M_Responder(ev)`. If it returns true, the event is consumed and processing continues with the next event.
+When `storedemo` is false, `D_ProcessEvents` calls Rust
+`D_ProcessQueuedEvents`. For each event, Rust calls `D_DispatchEvent` in
+`dmc/src/doom/d_main.c`, which tries:
+
+1. `M_Responder(ev)`. If it returns true, the event is consumed.
 2. `G_Responder(ev)`, only if the menu responder did not consume the event.
 
 Within `G_Responder`, spy-mode and demo/title handling can return before the
