@@ -89,35 +89,25 @@ For events, the intended separation is:
 
 **Source-observed implementation:**
 
-- `src/game/d_event.rs` contains the C-facing event ring used by the input
-  producers and C dispatcher. `src/game/event.rs` defines a variant-specific
-  `Event` and a separate, not-yet-live `VecDeque<Event>`.
-- All five posting facades are in `src/game/d_event.rs`. They currently post
-  C-shaped events to the ring.
-- C output initializers exist for all five variants. The Rust facades use
-  `write_c_event` to call the appropriate initializer before posting.
-- `CEvent` uses `MaybeUninit` payloads. `try_to_rust` requires initialized
-  fields for the event type; the raw posting interface does not enforce that
-  guarantee.
-- `D_ProcessEvents` checks `storedemo`, sends events to the menu first, and
-  sends unconsumed events to gameplay.
-- Integration tests exercise the posting facades without input hardware. Tests
-  that decode queue output cannot safely detect every uninitialized-field
-  regression.
+- `src/game/event.rs` defines the variant-specific `Event` and
+  `EventQueue = VecDeque<Event>`.
+- `src/game/d_event.rs` owns the live thread-local queue during a session.
+  The five posting facades push typed events; `D_PopEvent` uses the C output
+  initializers. The old ring and raw `D_PostEvent` interface are gone.
+- `DGame::main` activates the queue before entering C. An atomic guard rejects
+  a second active session; facade calls without a queue on their thread abort.
+- `D_ProcessEvents` retains its `storedemo` check and menu-first dispatch.
+- Integration tests cover the facades, mixed-type FIFO, a large burst, and
+  second-session rejection. Their presence does not establish that they pass.
 
 **Outstanding:**
 
-- Start with the existing `VecDeque<Event>` as the candidate for the live
-  transport. No concurrent queue access has been established as a game
-  requirement.
-- Determine how the live queue can be owned and accessed safely through the
-  C facade. Reconsider channels, synchronization, or other alternatives only
-  for a concrete requirement the candidate does not satisfy.
-- Replace the ring without reproducing its overflow loss. Preserve event order
-  and keep dispatch separate from transport.
-- Avoid decoding partially initialized C payloads or assuming independently
-  declared C and Rust event tags agree. Use the C output initializers while
-  they are needed for the boundary.
+- Verify the cutover with focused tests, a build, and an appropriate game run.
+- Assess the abort behavior of facade calls outside the active queue thread.
+- Preserve the C initializer contracts while C dispatch remains, especially
+  the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
+  independently declared C and Rust event tags agree.
+- Migrate dispatch separately, preserving responder order and `storedemo`.
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.

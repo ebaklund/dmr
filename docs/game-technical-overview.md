@@ -103,72 +103,53 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ## Input event path
 
 ### Queue and FFI boundary
+
 - `BuildNewTic` calls `I_StartTic` and then `D_ProcessEvents`. The identified
   keyboard, mouse, joystick, and quit producers run during `I_StartTic`;
   dispatch pops events afterward (`dmc/src/d_loop.c`, `i_video.c`,
   `i_input.c`, `i_joystick.c`, and `doom/d_main.c`).
 - No concurrent queue caller was found in the traced game and audio callback
-  paths. This does not enforce exclusive access through the public API.
-- `D_DoomLoop` calls `TryRunTics` before `D_StartGameLoop`; event transport
-  initialization must therefore precede that first `TryRunTics`.
-- `DGame::main` is a public safe Rust entry point with no exclusive-entry
-  guard. The sequential path within one game invocation does not establish
-  exclusivity across multiple invocations.
+  paths. This observation does not enforce which thread may call the facades.
+- `DGame::main` activates an event queue before calling C `D_DoomMain`.
+  `D_DoomLoop` calls `TryRunTics` before `D_StartGameLoop`.
+- `with_event_queue` in `src/game/d_event.rs` owns a thread-local
+  `VecDeque<Event>` for the session. An atomic guard permits only one active
+  session across threads; another session attempt returns an error.
+- The five C posting facades push typed events into that queue. `D_PopEvent`
+  pops an event and calls its C initializer to write caller-provided storage.
+  The queue borrow ends before the initializer is called.
+- A posting or popping call without an active queue on its thread panics
+  inside an `extern "C"` function and aborts the process. The traced game path
+  calls these functions within the session; direct public calls can occur
+  outside it.
 - `I_Quit` and `I_Error` call C `exit`; normal Rust stack destruction cannot
   be assumed on those paths.
-- All five posting facades are in `src/game/d_event.rs`. They forward C-shaped
-  events to `D_PostEvent`; their C output initializers remain in
-  `dmc/src/d_event.c`.
-- C output initializers exist for all five event variants. Their posting
-  adapters use them before posting.
-- The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
-  `D_PopEvent` is implemented in `src/game/d_event.rs`.
-- The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
-  unconsumed posts make head equal tail, so the queue appears empty.
-  `D_PopEvent` copies an event into caller-provided storage.
-- `EventQueue` in `src/game/event.rs` is a `VecDeque<Event>`, separate from
-  the running queue. It is the starting candidate for the live FIFO. The
-  replacement must not reproduce the ring's overflow loss.
-- C's `event_t` contains an `int` type field and five `int` payload fields.
-  The FFI `CEvent` uses `c_int` and five `MaybeUninit<c_int>` payload fields.
-  Some C initializers leave payload fields uninitialized; the ring copies the
-  event without reading them. The existing conversions require the independently
-  declared C and Rust event type values to agree.
-- The C-facing `EventType` mirrors the event kinds in `d_event.h`.
-  `TryFrom<i32>` uses `num-derive` to recognize its variants and returns the
-  raw value for an unknown type. The active queue does not use this conversion;
-  it does not establish C/Rust ABI agreement.
-- `CEvent::event_type` decodes the tag but does not establish payload
-  initialization. `try_to_rust` is unsafe and requires the caller to establish
-  initialization of the fields required by that tag.
-- The quit and joystick Rust facades use `From<Event>`, then `write_c_event`
-  calls the corresponding C initializer before posting. `From<Event>` leaves
-  unrepresented fields uninitialized: for key-up it leaves `data2` and
-  `data3` uninitialized, while the C initializer sets them to zero.
-- `D_PostEvent` is a safe public Rust function, but it copies from an unchecked
-  pointer and accesses unsynchronized mutable state. Invalid pointers or
-  concurrent calls from safe Rust can cause undefined behavior.
-- Current posting paths initialize the event type and these payload fields:
+- The former 64-slot ring and raw `D_PostEvent` interface have been removed.
+  The deque does not have the ring's fixed-capacity overflow loss.
+- `D_ProcessEvents` leaves events queued when `storedemo` is true. Otherwise,
+  it offers each event to the menu first, then to gameplay if unconsumed.
+- C's `event_t` contains an `int` type and five `int` payload fields.
+  `CEvent` represents the payload fields with `MaybeUninit<c_int>`.
+  `try_to_rust` requires the fields used by the event type to be initialized
+  and relies on agreement between the independently declared C and Rust tags.
+- The C output initializers write these payload fields:
 
-  | Posting facade | Initialized payload |
+  | Initializer | Written payload |
   |---|---|
-  | `D_PostKeyDownEvent` in `d_event.rs` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
-  | `D_PostKeyUpEvent` in `d_event.rs` | `data1`–`data3`; `data2` and `data3` are zero. |
-  | `D_PostMouseEvent` in `d_event.rs` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
-  | `D_PostJoystickEvent` in `d_event.rs` | All five payload fields. |
-  | `D_PostQuitEvent` in `d_event.rs` | None. |
+  | `D_InitKeyDownEvent` | `data1`–`data3` |
+  | `D_InitKeyUpEvent` | `data1`–`data3`; `data2` and `data3` are zero |
+  | `D_InitMouseEvent` | `data1`–`data3` |
+  | `D_InitJoystickEvent` | All five fields |
+  | `D_InitQuitEvent` | None |
 
-- `quit_request_is_delivered` and
-  `joystick_input_is_delivered_with_buttons_and_axes` in `tests/d_event.rs`
-  exercise the Rust posting facades and the ring, not the SDL producers.
-  Queue tests use the `serial(event_queue)` key.
-- `joystick_event_preserves_buttons_and_axes` in `tests/d_event.rs` tests the
-  C initializer without hardware. It starts with initialized payload fields
-  and derives button masks from the C control bindings; it does not use SDL or
-  the queue.
-- Queue integration tests that decode payloads with `try_to_rust` require the
-  relevant fields to be initialized. They cannot safely detect every regression
-  that leaves those fields uninitialized.
+- `From<Event>` does not provide the same output contract as the C
+  initializers: for key-up it leaves `data2` and `data3` uninitialized.
+- `tests/d_event.rs` exercises the posting facades without input hardware,
+  mixed-type FIFO order, a large pending burst, and rejection of a second
+  session. Tests that decode output cannot safely detect every regression
+  involving an uninitialized field.
+- `joystick_event_preserves_buttons_and_axes` tests the C initializer without
+  hardware, using button masks derived from the C control bindings.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
   joystick button masks can therefore affect its modifier handling.
 - `M_Responder` consumes quit events before `G_Responder` is called, including

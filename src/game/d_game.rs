@@ -17,14 +17,17 @@ impl DGame {
     }
 
     pub fn main(self: &Self, iwadname: &String) -> Result<(), String> {
+        let run = || {
+            println!("Z_Init: Init zone memory allocation daemon.");
 
-        println!("Z_Init: Init zone memory allocation daemon.");
+            unsafe {
+                Z_Init();
+                D_DoomMain(iwadname.to_cstring()?.as_ptr());
+            }
 
-        unsafe {
-            Z_Init();
-            D_DoomMain(iwadname.to_cstring()?.as_ptr());
-        }
+            Ok(())
+        };
 
-        Ok(())
+        super::d_event::with_event_queue(run).map_err(String::from)?
     }
 }

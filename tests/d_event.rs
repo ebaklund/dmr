@@ -1,5 +1,6 @@
 use dmr::game::d_event::{
-    write_c_event, CEvent, D_PopEvent, D_PostJoystickEvent, D_PostQuitEvent, EventType,
+    with_event_queue, write_c_event, CEvent, D_PopEvent, D_PostJoystickEvent, D_PostQuitEvent,
+    EventType,
 };
 
 use dmr::game::event::Event;
@@ -55,7 +56,7 @@ fn key_presses_are_delivered_with_key_and_characters() {
         typed_char: i32::from(b'C'),
     });
 
-    unsafe {
+    let run = || unsafe {
         post_key_down_event(key, localized_key, typed_char);
 
         let delivered = D_PopEvent(&mut output);
@@ -70,7 +71,8 @@ fn key_presses_are_delivered_with_key_and_characters() {
             })
         );
         assert!(D_PopEvent(&mut output).is_null());
-    }
+    };
+    with_event_queue(run).unwrap();
 }
 
 #[test]
@@ -81,7 +83,7 @@ fn key_releases_are_delivered_with_key() {
         key: i32::from(b'a'),
     });
 
-    unsafe {
+    let run = || unsafe {
         post_key_up_event(key);
 
         let delivered = D_PopEvent(&mut output);
@@ -89,7 +91,8 @@ fn key_releases_are_delivered_with_key() {
         assert_eq!(output.event_type(), Ok(EventType::KeyUp));
         assert_eq!(output.try_to_rust(), Ok(Event::KeyUp { key }));
         assert!(D_PopEvent(&mut output).is_null());
-    }
+    };
+    with_event_queue(run).unwrap();
 }
 
 #[test]
@@ -228,7 +231,7 @@ fn quit_request_is_delivered() {
     });
     let mut expected = output;
 
-    unsafe {
+    let run = || unsafe {
         init_quit_event(&mut expected);
         assert_ne!(output.event_type(), expected.event_type());
 
@@ -240,13 +243,14 @@ fn quit_request_is_delivered() {
 
         let delivered = D_PopEvent(&mut output);
         assert!(delivered.is_null());
-    }
+    };
+    with_event_queue(run).unwrap();
 }
 
 #[test]
 #[serial(event_queue)]
 fn joystick_input_is_delivered_with_buttons_and_axes() {
-    unsafe {
+    let run = || unsafe {
         let buttons = 1_i32 << joybfire;
         let initial_buttons = 1_i32 << joybstrafe;
         assert_ne!(buttons, initial_buttons);
@@ -281,13 +285,14 @@ fn joystick_input_is_delivered_with_buttons_and_axes() {
 
         let delivered = D_PopEvent(&mut output);
         assert!(delivered.is_null());
-    }
+    };
+    with_event_queue(run).unwrap();
 }
 
 #[test]
 #[serial(event_queue)]
 fn mouse_input_is_delivered_with_buttons_and_movement() {
-    unsafe {
+    let run = || unsafe {
         let buttons = 1_i32 << mousebfire;
         let initial_buttons = 1_i32 << mousebstrafe;
         assert_ne!(buttons, initial_buttons);
@@ -307,7 +312,8 @@ fn mouse_input_is_delivered_with_buttons_and_movement() {
         assert_eq!(output.event_type(), Ok(EventType::Mouse));
         assert_eq!(output.try_to_rust(), Ok(Event::Mouse { buttons, x, y }));
         assert!(D_PopEvent(&mut output).is_null());
-    }
+    };
+    with_event_queue(run).unwrap();
 }
 
 #[test]
@@ -315,7 +321,7 @@ fn mouse_input_is_delivered_with_buttons_and_movement() {
 fn different_event_types_are_delivered_in_posting_order() {
     let mut output = CEvent::from(Event::Quit);
 
-    unsafe {
+    let run = || unsafe {
         post_key_up_event(i32::from(b'a'));
         D_PostQuitEvent();
 
@@ -328,5 +334,41 @@ fn different_event_types_are_delivered_in_posting_order() {
         assert_eq!(output.event_type(), Ok(EventType::Quit));
 
         assert!(D_PopEvent(&mut output).is_null());
-    }
+    };
+    with_event_queue(run).unwrap();
+}
+
+#[test]
+#[serial(event_queue)]
+fn all_pending_events_are_delivered_after_a_large_burst() {
+    let run = || {
+        let event_count = 100;
+        let mut output = CEvent::from(Event::KeyUp {
+            key: i32::from(b'a'),
+        });
+
+        for _ in 0..event_count {
+            D_PostQuitEvent();
+        }
+
+        unsafe {
+            for _ in 0..event_count {
+                let delivered = D_PopEvent(&mut output);
+                assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+                assert_eq!(output.event_type(), Ok(EventType::Quit));
+            }
+            assert!(D_PopEvent(&mut output).is_null());
+        }
+    };
+    with_event_queue(run).unwrap();
+}
+
+#[test]
+#[serial(event_queue)]
+fn active_event_queue_prevents_a_second_session_on_another_thread() {
+    let run = || {
+        let second_session = std::thread::spawn(|| with_event_queue(|| ()));
+        assert!(second_session.join().unwrap().is_err());
+    };
+    with_event_queue(run).unwrap();
 }

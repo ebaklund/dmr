@@ -1,9 +1,10 @@
-#![allow(non_upper_case_globals)]
-use crate::game::event::Event;
+use crate::game::event::{Event, EventQueue};
+use std::cell::RefCell;
 use std::ffi::c_int;
 use std::mem::MaybeUninit;
-
 use std::ptr;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 extern "C" {
     #[link_name = "D_InitKeyDownEvent"]
     fn init_key_down_event(event: *mut CEvent, key: c_int, localized_key: c_int, typed_char: c_int);
@@ -27,8 +28,6 @@ extern "C" {
     #[link_name = "D_InitQuitEvent"]
     fn init_quit_event(event: *mut CEvent);
 }
-
-const EVENT_QUEUE_SLOTS: usize = 64;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, num_derive::FromPrimitive)]
@@ -187,95 +186,73 @@ pub unsafe fn write_c_event(event: Event, output: *mut CEvent) {
     }
 }
 
-static mut eventhead: usize = 0;
-static mut eventtail: usize = 0;
-static mut events: [MaybeUninit<CEvent>; EVENT_QUEUE_SLOTS] =
-    [MaybeUninit::uninit(); EVENT_QUEUE_SLOTS];
-
-#[no_mangle]
-pub extern "C" fn D_PostEvent(ev: *const CEvent) {
-    unsafe {
-        let destination = ptr::addr_of_mut!(events).cast::<CEvent>().add(eventhead);
-        ptr::copy(ev, destination, 1);
-        eventhead = (eventhead + 1) % EVENT_QUEUE_SLOTS;
-    }
+thread_local! {
+    static EVENT_QUEUE: RefCell<Option<EventQueue>> = const { RefCell::new(None) };
 }
 
-/// Posts a key-down event.
-///
-/// # Safety
-///
-/// Access to the event queue must not overlap with another queue operation.
+/// Runs with one active event queue on the calling thread.
+pub fn with_event_queue<R>(run: impl FnOnce() -> R) -> Result<R, &'static str> {
+    static ACTIVE: AtomicBool = AtomicBool::new(false);
+
+    EVENT_QUEUE
+        .try_with(|queue| {
+            if ACTIVE.swap(true, Ordering::AcqRel) {
+                return Err("Doom event queue is already active");
+            }
+
+            struct Session<'a>(&'a RefCell<Option<EventQueue>>);
+
+            impl Drop for Session<'_> {
+                fn drop(&mut self) {
+                    drop(self.0.replace(None));
+                    ACTIVE.store(false, Ordering::Release);
+                }
+            }
+
+            let _session = Session(queue);
+            *queue.borrow_mut() = Some(EventQueue::new());
+            Ok(run())
+        })
+        .map_err(|_| "Doom event queue is unavailable on this thread")?
+}
+
+fn with_active_queue<R>(operation: impl FnOnce(&mut EventQueue) -> R) -> R {
+    EVENT_QUEUE.with(|queue| {
+        let mut queue = queue.borrow_mut();
+        let queue = queue
+            .as_mut()
+            .expect("Doom event queue is not active on this thread");
+        operation(queue)
+    })
+}
+
 #[no_mangle]
-pub unsafe extern "C" fn D_PostKeyDownEvent(key: c_int, localized_key: c_int, typed_char: c_int) {
+pub extern "C" fn D_PostKeyDownEvent(key: c_int, localized_key: c_int, typed_char: c_int) {
     let event = Event::KeyDown {
         key,
         localized_key,
         typed_char,
     };
-    let mut c_event = MaybeUninit::<CEvent>::uninit();
-
-    unsafe {
-        write_c_event(event, c_event.as_mut_ptr());
-        D_PostEvent(c_event.as_ptr());
-    }
+    with_active_queue(|queue| queue.push_back(event));
 }
 
-/// Posts a key-up event.
-///
-/// # Safety
-///
-/// Access to the event queue must not overlap with another queue operation.
 #[no_mangle]
-pub unsafe extern "C" fn D_PostKeyUpEvent(key: c_int) {
-    let event = Event::KeyUp { key };
-    let mut c_event = MaybeUninit::<CEvent>::uninit();
-
-    unsafe {
-        write_c_event(event, c_event.as_mut_ptr());
-        D_PostEvent(c_event.as_ptr());
-    }
+pub extern "C" fn D_PostKeyUpEvent(key: c_int) {
+    with_active_queue(|queue| queue.push_back(Event::KeyUp { key }));
 }
 
-/// Posts a mouse event.
-///
-/// # Safety
-///
-/// Access to the event queue must not overlap with another queue operation.
 #[no_mangle]
-pub unsafe extern "C" fn D_PostMouseEvent(buttons: c_int, x: c_int, y: c_int) {
-    let event = Event::Mouse { buttons, x, y };
-    let mut c_event = MaybeUninit::<CEvent>::uninit();
-
-    unsafe {
-        write_c_event(event, c_event.as_mut_ptr());
-        D_PostEvent(c_event.as_ptr());
-    }
+pub extern "C" fn D_PostMouseEvent(buttons: c_int, x: c_int, y: c_int) {
+    with_active_queue(|queue| queue.push_back(Event::Mouse { buttons, x, y }));
 }
 
-/// Posts a quit event.
-///
-/// # Safety
-///
-/// Access to the event queue must not overlap with another queue operation.
 #[no_mangle]
-pub unsafe extern "C" fn D_PostQuitEvent() {
-    let event = Event::Quit;
-    let mut c_event = CEvent::from(event);
-
-    unsafe {
-        write_c_event(event, &mut c_event);
-        D_PostEvent(&c_event);
-    }
+pub extern "C" fn D_PostQuitEvent() {
+    with_active_queue(|queue| queue.push_back(Event::Quit));
 }
 
-/// Posts a joystick event.
-///
-/// # Safety
-///
-/// Access to the event queue must not overlap with another queue operation.
 #[no_mangle]
-pub unsafe extern "C" fn D_PostJoystickEvent(
+pub extern "C" fn D_PostJoystickEvent(
     buttons: c_int,
     x: c_int,
     y: c_int,
@@ -289,38 +266,26 @@ pub unsafe extern "C" fn D_PostJoystickEvent(
         strafe,
         look,
     };
-    let mut c_event = CEvent::from(event);
-
-    unsafe {
-        write_c_event(event, &mut c_event);
-        D_PostEvent(&c_event);
-    }
+    with_active_queue(|queue| queue.push_back(event));
 }
 
-/// Copies the next event into caller-provided storage.
+/// Writes the next event into caller-provided storage, or returns null when empty.
 ///
 /// # Safety
 ///
-/// `event` must point to writable, properly aligned storage for a `CEvent`.
-/// Access to the event queue must not overlap with another queue operation.
+/// `output` must point to writable, properly aligned storage for a `CEvent`.
 #[no_mangle]
-pub unsafe extern "C" fn D_PopEvent(event: *mut CEvent) -> *mut CEvent {
-    unsafe {
-        if eventtail == eventhead {
-            return ptr::null_mut();
-        }
-
-        let source = ptr::addr_of_mut!(events).cast::<CEvent>().add(eventtail);
-        ptr::copy(source, event, 1);
-        eventtail = (eventtail + 1) % EVENT_QUEUE_SLOTS;
-        event
-    }
+pub unsafe extern "C" fn D_PopEvent(output: *mut CEvent) -> *mut CEvent {
+    let Some(event) = with_active_queue(EventQueue::pop_front) else {
+        return ptr::null_mut();
+    };
+    unsafe { write_c_event(event, output) };
+    output
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{CEvent, D_PopEvent, D_PostEvent, Event, EventType};
-    use serial_test::serial;
+    use super::{CEvent, Event, EventType};
     use std::mem::MaybeUninit;
 
     #[test]
@@ -352,74 +317,6 @@ mod tests {
             data4: MaybeUninit::uninit(),
             data5: MaybeUninit::uninit(),
         }
-    }
-
-    #[test]
-    #[serial(event_queue)]
-    fn posted_events_are_delivered_in_order() {
-        let first_key = i32::from(b'a');
-        let second_key = i32::from(b'b');
-        let first_event = key_up(first_key);
-        let second_event = key_up(second_key);
-        let mut output = MaybeUninit::<CEvent>::uninit();
-
-        D_PostEvent(&first_event);
-        D_PostEvent(&second_event);
-
-        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
-        assert!(!event.is_null());
-        assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
-        assert_eq!(unsafe { (*event).data1.assume_init() }, first_key);
-
-        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
-        assert!(!event.is_null());
-        assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
-        assert_eq!(unsafe { (*event).data1.assume_init() }, second_key);
-
-        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
-    }
-
-    #[test]
-    #[serial(event_queue)]
-    fn event_queue_at_capacity_hides_pending_events() {
-        let event = key_up(i32::from(b'a'));
-        let mut output = MaybeUninit::<CEvent>::uninit();
-
-        for _ in 0..super::EVENT_QUEUE_SLOTS {
-            D_PostEvent(&event);
-        }
-
-        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
-
-        let next_key = i32::from(b'b');
-        let next_event = key_up(next_key);
-        D_PostEvent(&next_event);
-
-        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
-        assert!(!event.is_null());
-        assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
-        assert_eq!(unsafe { (*event).data1.assume_init() }, next_key);
-        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
-    }
-
-    #[test]
-    #[serial(event_queue)]
-    fn delivered_event_remains_available_after_subsequent_posts() {
-        let key = i32::from(b'a');
-        let event = key_up(key);
-        let next_event = key_up(i32::from(b'b'));
-        let mut output = MaybeUninit::<CEvent>::uninit();
-
-        D_PostEvent(&event);
-        let delivered = unsafe { D_PopEvent(output.as_mut_ptr()) };
-        assert_eq!(delivered, output.as_mut_ptr());
-
-        for _ in 0..super::EVENT_QUEUE_SLOTS {
-            D_PostEvent(&next_event);
-        }
-
-        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
-        assert_eq!(unsafe { (*delivered).data1.assume_init() }, key);
     }
 
     fn event_with_type(event_type: i32) -> CEvent {
