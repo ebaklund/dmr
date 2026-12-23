@@ -89,39 +89,33 @@ For events, the intended separation is:
 
 **Source-observed implementation:**
 
-- `src/game/d_event.rs` contains the C-facing event ring used by C input
-  producers and the C dispatcher.
-- `src/game/event.rs` defines a variant-specific Rust `Event` and an
-  `EventQueue` based on `VecDeque<Event>`. The queue is not yet connected to
-  the active C-facing queue.
-- `src/game/d_event.rs` defines a C-facing `EventType` with a `TryFrom<i32>`
-  conversion based on `num-derive`. Its C-facing `CEvent` represents payload
-  fields as `MaybeUninit<i32>`. Conversions between that representation and
-  the idiomatic Rust event exist in both directions; `try_to_rust` is unsafe.
-  These conversions are not used by the active queue.
-- `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
-  events to the menu first, and sends unconsumed events to gameplay.
-- Input producers use variant-specific, by-value posting interfaces.
-  Temporary C adapters construct `event_t` values and forward them to the
-  existing ring.
-- C output initializers for all five event variants are used by their
-  respective posting adapters.
-- `tests/d_event.rs` contains a key-down adapter test whose reads depend on
-  initialization it cannot safely verify, and a joystick initializer test
-  that starts with initialized output.
-- Inline joystick and quit adapter tests exercise the C adapters and Rust
-  ring, not the SDL input producers.
+- `src/game/d_event.rs` contains the C-facing event ring used by the input
+  producers and C dispatcher. `src/game/event.rs` defines a variant-specific
+  `Event` and a separate, not-yet-live `VecDeque<Event>`.
+- Quit and joystick posting facades are in Rust. Key-down, key-up, and mouse
+  posting adapters remain in `dmc/src/d_event.c`. All currently post C-shaped
+  events to the ring.
+- C output initializers exist for all five variants. The Rust facades use
+  `write_c_event` to call the appropriate initializer before posting.
+- `CEvent` uses `MaybeUninit` payloads. `try_to_rust` requires initialized
+  fields for the event type; the raw posting interface does not enforce that
+  guarantee.
+- `D_ProcessEvents` checks `storedemo`, sends events to the menu first, and
+  sends unconsumed events to gameplay.
+- Integration tests cover quit and joystick posting without input hardware.
+  The key-down test reads output whose initialization it cannot safely verify.
 
-**Before connecting `VecDeque<Event>` to the live path:**
-- Use the C output initializers to reconstruct caller-owned events from Rust
-  variants without assuming that independently declared numeric tags match.
-- Account for unknown types while the raw posting interface remains. Current
-  game producers post only known kinds.
-- Integrate the growing `VecDeque<Event>` without reproducing the ring's
-  overflow behavior. `D_PopEvent` currently writes into caller-provided storage.
-- Select the next independently verifiable step from the unresolved items.
-  Keep representation, transport, dispatch, and game-loop policy separate;
-  do not combine queue integration with dispatcher migration.
+**Outstanding:**
+
+- Compare `VecDeque<Event>` and `std::sync::mpsc` for the live transport,
+  including ownership and access through the temporary C facade. The traced
+  game path is sequential; concurrent access is not established as a game
+  requirement.
+- Replace the ring without reproducing its overflow loss. Preserve event order
+  and keep dispatch separate from transport.
+- Avoid decoding partially initialized C payloads or assuming independently
+  declared C and Rust event tags agree. Use the C output initializers while
+  they are needed for the boundary.
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.

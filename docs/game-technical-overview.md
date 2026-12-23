@@ -103,9 +103,15 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ## Input event path
 
 ### Queue and FFI boundary
-- Input producers use variant-specific, by-value adapters in
-  `dmc/src/d_event.c`. These construct C events and forward them to
-  `D_PostEvent` in `src/game/d_event.rs`.
+- `BuildNewTic` calls `I_StartTic` and then `D_ProcessEvents`. The identified
+  keyboard, mouse, joystick, and quit producers run during `I_StartTic`;
+  dispatch pops events afterward (`dmc/src/d_loop.c`, `i_video.c`,
+  `i_input.c`, `i_joystick.c`, and `doom/d_main.c`).
+- No concurrent queue caller was found in the traced game and audio callback
+  paths. This does not enforce exclusive access through the public API.
+- Key-down, key-up, and mouse posting adapters remain in `dmc/src/d_event.c`.
+  Quit and joystick posting adapters are in `src/game/d_event.rs`. All forward
+  C-shaped events to `D_PostEvent`.
 - C output initializers exist for all five event variants. Their posting
   adapters use them before posting.
 - The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
@@ -114,9 +120,8 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   unconsumed posts make head equal tail, so the queue appears empty.
   `D_PopEvent` copies an event into caller-provided storage.
 - `EventQueue` in `src/game/event.rs` is a `VecDeque<Event>`, separate from
-  the running queue. Its tests do not verify the C-facing queue.
-- `VecDeque` supplies a growing FIFO. Integrating it will intentionally replace
-  the ring's behavior of losing pending events when it fills.
+  the running queue. Compare it with `std::sync::mpsc` before selecting the
+  live transport. The replacement must not reproduce the ring's overflow loss.
 - C's `event_t` contains an `int` type field and five `int` payload fields.
   The FFI `CEvent` uses `c_int` and five `MaybeUninit<c_int>` payload fields.
   Some C producers leave payload fields uninitialized; the ring copies the
@@ -128,27 +133,28 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   it does not establish C/Rust ABI agreement.
 - `CEvent::event_type` decodes the tag but does not establish payload
   initialization. `try_to_rust` is unsafe and requires the caller to establish
-  initialization of the fields required by that tag. The reverse conversion
-  leaves unrepresented fields uninitialized. In particular, it leaves key-up
-  `data2` and `data3` uninitialized, while the C keyboard producer sets them
-  to zero. Neither conversion is used by the active queue.
+  initialization of the fields required by that tag.
+- The quit and joystick Rust facades use `From<Event>`, then `write_c_event`
+  calls the corresponding C initializer before posting. `From<Event>` leaves
+  unrepresented fields uninitialized: for key-up it leaves `data2` and
+  `data3` uninitialized, while the C initializer sets them to zero.
 - `D_PostEvent` is a safe public Rust function, but it copies from an unchecked
   pointer and accesses unsynchronized mutable state. Invalid pointers or
   concurrent calls from safe Rust can cause undefined behavior.
-- Current C producers initialize the event type and these payload fields:
+- Current posting paths initialize the event type and these payload fields:
 
-  | Producer | Initialized payload |
+  | Posting facade | Initialized payload |
   |---|---|
-  | `D_PostKeyDownEvent` (`d_event.c`), called by `I_HandleKeyboardEvent` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
-  | `D_PostKeyUpEvent` (`d_event.c`), called by `I_HandleKeyboardEvent` | `data1`–`data3`; `data2` and `data3` are zero. |
-  | `D_PostMouseEvent` (`d_event.c`), called by `I_ReadMouse`, `UpdateMouseButtonState`, and `MapMouseWheelToButtons` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
-  | `D_PostJoystickEvent` (`d_event.c`), called by `I_UpdateJoystick` | All five payload fields. |
-  | `D_PostQuitEvent` (`d_event.c`), called by `I_GetEvent` | None. |
+  | `D_PostKeyDownEvent` in `d_event.c` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
+  | `D_PostKeyUpEvent` in `d_event.c` | `data1`–`data3`; `data2` and `data3` are zero. |
+  | `D_PostMouseEvent` in `d_event.c` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
+  | `D_PostJoystickEvent` in `d_event.rs` | All five payload fields. |
+  | `D_PostQuitEvent` in `d_event.rs` | None. |
 
-- `joystick_events_are_delivered_with_buttons_and_axes` and
-  `quit_request_is_delivered` call the respective C adapters and the Rust ring,
-  but do not exercise SDL or the input producers. Inline queue tests use the
-  `serial(event_queue)` key.
+- `quit_request_is_delivered` and
+  `joystick_input_is_delivered_with_buttons_and_axes` in `tests/d_event.rs`
+  exercise the Rust posting facades and the ring, not the SDL producers.
+  Queue tests use the `serial(event_queue)` key.
 - `joystick_event_preserves_buttons_and_axes` in `tests/d_event.rs` tests the
   C initializer without hardware. It starts with initialized payload fields
   and derives button masks from the C control bindings; it does not use SDL or
