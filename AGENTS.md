@@ -76,7 +76,6 @@ When the user arsk for a work package, the following rules must be followed.
 - Prefer porting one function at a time. Use a temporary C-ABI facade only when
   needed to keep legacy C callers working; keep the Rust API idiomatic and add
   conversion functions where the C and Rust representations differ.
-- Include focused tests or a specific validation step for each package.
 - If a task cannot fit safely in one package, propose an ordered sequence of
   smaller packages. Do not combine unrelated cleanup or refactoring.
 - Stop at the requested implementation or review boundary.
@@ -84,12 +83,17 @@ When the user arsk for a work package, the following rules must be followed.
   information on where they should be pasted (file and line number).
   The snippets must be presented in descending order according to line number. 
   Never say that something should be included; show instead explicitly the snippet to include. 
-- Before sending a work-package proposal, check it against this section and the
-  applicable safety and validation rules. State the package's single behavior
-  and count implementation lines added and removed across Rust and C. List
-  tests, declarations, and mechanical integration edits separately. Check that
-  the complete first package has snippets at current locations and can be
-  built and validated independently. Revise the proposal if any check fails.
+- Propose one behavior change or porting step small enough for a human to
+  review in one pass. Report Rust and C implementation lines added and removed.
+  List tests, declarations, and integration edits separately.
+- Before presenting the snippets, review them together against the current
+  source without editing any files. Check that names, signatures, and call
+  sites agree. Trace the affected paths to check that the proposal meets its
+  goal and preserves behavior outside its scope. Correct any problems in the
+  proposed snippets before presenting them.
+- Provide focused test snippets that demonstrate the intended behavior when
+  run. Check that they exercise the proposed behavior and would catch a
+  regression. Report the proposal as source-reviewed, not built or tested.
 - When correcting a work-package proposal, provide the corrected first package
   in the same response, not just an acknowledgment or plan. If a safe, complete
   package cannot yet be established, investigate the specific blocker and its
@@ -102,7 +106,9 @@ When the user arsk for a work package, the following rules must be followed.
 - Rust FFI adaptors to C is allowed to be unsafe.
 - Isolate unsafe code inide FFI adapters where possible.
 - The "unsafe" keyword must never occur inside function or macro arguments.
-- The "unsafe" keyword should not occur more multiple times in a code block.
+- Prefer one or a few `unsafe` blocks over many one-line blocks.
+  Reorder to fit a few `unsafe` blocks only when the new ordering preserves behavior and
+  safety and keeps the logic clear.
 - When addressing an unsafe pattern, first investigate whether its cause can be
   removed so that the operation can use a safe abstraction.
 - Remenmber that at the end that the whole code base will be in Rust and that unsafe code will almost all be gone,
