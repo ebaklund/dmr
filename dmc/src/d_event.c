@@ -26,14 +26,19 @@ void D_PostQuitEvent(void)
     D_PostEvent(&event);
 }
 
+void D_InitKeyDownEvent(event_t *event, int key, int localized_key, int typed_char)
+{
+    event->type = ev_keydown;
+    event->data1 = key;
+    event->data2 = localized_key;
+    event->data3 = typed_char;
+}
+
 void D_PostKeyDownEvent(int key, int localized_key, int typed_char)
 {
     event_t event;
 
-    event.type = ev_keydown;
-    event.data1 = key;
-    event.data2 = localized_key;
-    event.data3 = typed_char;
+    D_InitKeyDownEvent(&event, key, localized_key, typed_char);
     D_PostEvent(&event);
 }
 

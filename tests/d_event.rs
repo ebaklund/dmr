@@ -9,6 +9,9 @@ extern "C" {
 
     #[link_name = "D_InitQuitEvent"]
     fn init_quit_event(event: *mut CEvent);
+
+    #[link_name = "D_InitKeyDownEvent"]
+    fn init_key_down_event(event: *mut CEvent, key: c_int, localized_key: c_int, typed_char: c_int);
 }
 
 #[test]
@@ -48,4 +51,46 @@ fn quit_events_have_the_quit_type() {
     unsafe { init_quit_event(&mut event) };
 
     assert_eq!(event.event_type(), Ok(EventType::Quit));
+}
+#[test]
+fn key_press_is_identified_as_key_down() {
+    let mut event = CEvent::from(Event::Quit);
+
+    unsafe {
+        init_key_down_event(
+            &mut event,
+            i32::from(b'y'),
+            i32::from(b'z'),
+            i32::from(b'Z'),
+        );
+    }
+
+    assert_eq!(event.event_type(), Ok(EventType::KeyDown));
+}
+
+#[test]
+fn key_press_preserves_key_and_characters() {
+    let key = i32::from(b'y');
+    let localized_key = i32::from(b'z');
+    let typed_char = i32::from(b'Z');
+    let mut event = CEvent::from(Event::KeyDown {
+        key: i32::from(b'a'),
+        localized_key: i32::from(b'b'),
+        typed_char: i32::from(b'C'),
+    });
+
+    let event = unsafe {
+        init_key_down_event(&mut event, key, localized_key, typed_char);
+        assert_eq!(event.event_type(), Ok(EventType::KeyDown));
+        event.try_to_rust()
+    };
+
+    assert_eq!(
+        event,
+        Ok(Event::KeyDown {
+            key,
+            localized_key,
+            typed_char,
+        })
+    );
 }
