@@ -221,6 +221,22 @@ pub unsafe extern "C" fn D_PostKeyDownEvent(key: c_int, localized_key: c_int, ty
     }
 }
 
+/// Posts a key-up event.
+///
+/// # Safety
+///
+/// Access to the event queue must not overlap with another queue operation.
+#[no_mangle]
+pub unsafe extern "C" fn D_PostKeyUpEvent(key: c_int) {
+    let event = Event::KeyUp { key };
+    let mut c_event = MaybeUninit::<CEvent>::uninit();
+
+    unsafe {
+        write_c_event(event, c_event.as_mut_ptr());
+        D_PostEvent(c_event.as_ptr());
+    }
+}
+
 /// Posts a quit event.
 ///
 /// # Safety

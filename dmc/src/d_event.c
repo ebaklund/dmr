@@ -32,14 +32,6 @@ void D_InitKeyUpEvent(event_t *event, int key)
     event->data3 = '\0';
 }
 
-void D_PostKeyUpEvent(int key)
-{
-    event_t event;
-
-    D_InitKeyUpEvent(&event, key);
-    D_PostEvent(&event);
-}
-
 void D_InitMouseEvent(event_t *event, int buttons, int x, int y)
 {
     event->type = ev_mouse;

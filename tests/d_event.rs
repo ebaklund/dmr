@@ -7,17 +7,20 @@ use serial_test::serial;
 use std::ffi::c_int;
 
 extern "C" {
-    #[link_name = "D_PostKeyDownEvent"]
-    fn post_key_down_event(key: c_int, localized_key: c_int, typed_char: c_int);
-
     #[link_name = "D_InitQuitEvent"]
     fn init_quit_event(event: *mut CEvent);
 
     #[link_name = "D_InitKeyDownEvent"]
     fn init_key_down_event(event: *mut CEvent, key: c_int, localized_key: c_int, typed_char: c_int);
 
+    #[link_name = "D_PostKeyDownEvent"]
+    fn post_key_down_event(key: c_int, localized_key: c_int, typed_char: c_int);
+
     #[link_name = "D_InitKeyUpEvent"]
     fn init_key_up_event(event: *mut CEvent, key: c_int);
+
+    #[link_name = "D_PostKeyUpEvent"]
+    fn post_key_up_event(key: c_int);
 
     static mut joybfire: c_int;
     static mut joybstrafe: c_int;
@@ -60,6 +63,25 @@ fn key_presses_are_delivered_with_key_and_characters() {
                 typed_char,
             })
         );
+        assert!(D_PopEvent(&mut output).is_null());
+    }
+}
+
+#[test]
+#[serial(event_queue)]
+fn key_releases_are_delivered_with_key() {
+    let key = i32::from(b'z');
+    let mut output = CEvent::from(Event::KeyUp {
+        key: i32::from(b'a'),
+    });
+
+    unsafe {
+        post_key_up_event(key);
+
+        let delivered = D_PopEvent(&mut output);
+        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(output.event_type(), Ok(EventType::KeyUp));
+        assert_eq!(output.try_to_rust(), Ok(Event::KeyUp { key }));
         assert!(D_PopEvent(&mut output).is_null());
     }
 }
