@@ -133,6 +133,7 @@ typedef enum
 void D_PostEvent (event_t *ev);
 void D_PostJoystickEvent(int buttons, int x, int y, int strafe, int look);
 void D_PostQuitEvent(void);
+void D_PostKeyDownEvent(int key, int localized_key, int typed_char);
 
 // Read an event into caller-provided storage; return NULL if the queue is empty.
 event_t *D_PopEvent(event_t *event);

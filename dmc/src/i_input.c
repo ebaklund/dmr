@@ -253,14 +253,13 @@ void I_HandleKeyboardEvent(SDL_Event *sdlevent)
     switch (sdlevent->type)
     {
         case SDL_KEYDOWN:
-            event.type = ev_keydown;
             event.data1 = TranslateKey(&sdlevent->key.keysym);
             event.data2 = GetLocalizedKey(&sdlevent->key.keysym);
             event.data3 = GetTypedChar(&sdlevent->key.keysym);
 
             if (event.data1 != 0)
             {
-                D_PostEvent(&event);
+                D_PostKeyDownEvent(event.data1, event.data2, event.data3);
             }
             break;
 

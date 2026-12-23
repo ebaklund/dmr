@@ -20,3 +20,14 @@ void D_PostQuitEvent(void)
     event.type = ev_quit;
     D_PostEvent(&event);
 }
+
+void D_PostKeyDownEvent(int key, int localized_key, int typed_char)
+{
+    event_t event;
+
+    event.type = ev_keydown;
+    event.data1 = key;
+    event.data2 = localized_key;
+    event.data3 = typed_char;
+    D_PostEvent(&event);
+}

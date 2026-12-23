@@ -36,6 +36,10 @@ pub struct CEvent {
 }
 
 impl CEvent {
+    pub fn event_type(&self) -> Result<EventType, i32> {
+        EventType::try_from(self.event_type)
+    }
+
     /// Converts the C-facing representation to an idiomatic Rust event.
     ///
     /// # Safety
@@ -44,7 +48,7 @@ impl CEvent {
     /// initialized. For a key-up event, `data1` must be initialized. For a
     /// joystick event, all five payload fields must be initialized.
     pub unsafe fn try_to_rust(&self) -> Result<Event, i32> {
-        let event_type = EventType::try_from(self.event_type)?;
+        let event_type = self.event_type()?;
 
         // The caller guarantees initialization of the fields used here.
         let event = unsafe {
@@ -168,7 +172,6 @@ pub unsafe extern "C" fn D_PopEvent(event: *mut CEvent) -> *mut CEvent {
     }
 }
 
-#[cfg(test)]
 #[cfg(test)]
 mod tests {
     use super::{CEvent, D_PopEvent, D_PostEvent, Event, EventType};

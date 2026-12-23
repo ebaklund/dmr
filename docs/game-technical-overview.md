@@ -103,11 +103,12 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ## Input event path
 
 ### Queue and FFI boundary
-- C input producers in `dmc/src/i_input.c` call `D_PostEvent` in
-  `src/game/d_event.rs`. `I_UpdateJoystick` and `I_GetEvent` call
-  `D_PostJoystickEvent` and `D_PostQuitEvent`, respectively, in
-  `dmc/src/d_event.c`; these adapters forward to `D_PostEvent`.
-  The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
+- Key-up and mouse producers in `dmc/src/i_input.c` call `D_PostEvent` in
+  `src/game/d_event.rs`. Key-down, joystick and queued quit use
+  `D_PostKeyDownEvent`, `D_PostJoystickEvent` and `D_PostQuitEvent`,
+  respectively. These adapters in `dmc/src/d_event.c` construct C events and
+  forward them to `D_PostEvent`.
+- The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
   `D_PopEvent` is implemented in `src/game/d_event.rs`.
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
   unconsumed posts make head equal tail, so the queue appears empty.
@@ -125,10 +126,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   `TryFrom<i32>` uses `num-derive` to recognize its variants and returns the
   raw value for an unknown type. The active queue does not use this conversion;
   it does not establish C/Rust ABI agreement.
-- The facade also converts between C-facing and idiomatic Rust events.
-  `try_to_rust` is unsafe and requires the caller to establish initialization
-  of the fields required by the event type. The reverse conversion leaves
-  unrepresented fields uninitialized. In particular, it leaves key-up
+- `CEvent::event_type` decodes the tag but does not establish payload
+  initialization. `try_to_rust` is unsafe and requires the caller to establish
+  initialization of the fields required by that tag. The reverse conversion
+  leaves unrepresented fields uninitialized. In particular, it leaves key-up
   `data2` and `data3` uninitialized, while the C keyboard producer sets them
   to zero. Neither conversion is used by the active queue.
 - `D_PostEvent` is a safe public Rust function, but it copies from an unchecked
@@ -138,16 +139,21 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 
   | Producer | Initialized payload |
   |---|---|
-  | `I_HandleKeyboardEvent` (`i_input.c`) | `data1`–`data3`; key-up sets `data2` and `data3` to zero. |
+  | `D_PostKeyDownEvent` (`d_event.c`), called by `I_HandleKeyboardEvent` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
+  | `I_HandleKeyboardEvent` (`i_input.c`), key-up | `data1`–`data3`; `data2` and `data3` are zero. |
   | `I_ReadMouse` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
   | `UpdateMouseButtonState`, `MapMouseWheelToButtons` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` remain zero because the events have static storage. |
   | `D_PostJoystickEvent` (`d_event.c`), called by `I_UpdateJoystick` | All five payload fields. |
   | `D_PostQuitEvent` (`d_event.c`), called by `I_GetEvent` | None. |
 
 - `joystick_events_are_delivered_with_buttons_and_axes` and
-  `quit_request_is_delivered` call the respective C adapters and the Rust ring.
-  They do not exercise SDL or the input producers. Tests accessing the shared
-  queue use the same `serial(event_queue)` key.
+  `quit_request_is_delivered` call the respective C adapters and the Rust ring,
+  but do not exercise SDL or the input producers. Inline queue tests use the
+  `serial(event_queue)` key.
+- `tests/d_event.rs` attempts to test the key-down adapter and ring. Its
+  `assume_init` and `try_to_rust` calls rely on the event and required payload
+  fields already being initialized; they cannot safely detect a regression
+  that leaves those values uninitialized.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
   joystick button masks can therefore affect its modifier handling.
 - `M_Responder` consumes quit events before `G_Responder` is called, including
