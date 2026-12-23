@@ -275,24 +275,26 @@ fn joystick_input_is_delivered_with_buttons_and_axes() {
             look: -look,
         });
 
+        init_quit_event(&mut output);
+        let expected = Event::Joystick {
+            buttons,
+            x,
+            y,
+            strafe,
+            look,
+        };
+        let mut delivered = Vec::new();
+
         D_PostJoystickEvent(buttons, x, y, strafe, look);
+        process_queued_events(|event| {
+            delivered.push(event);
+            write_c_event(event, &mut output);
+        });
 
-        let delivered = D_PopEvent(&mut output);
-        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(delivered, [expected]);
         assert_eq!(output.event_type(), Ok(EventType::Joystick));
-        assert_eq!(
-            output.try_to_rust(),
-            Ok(Event::Joystick {
-                buttons,
-                x,
-                y,
-                strafe,
-                look,
-            })
-        );
-
-        let delivered = D_PopEvent(&mut output);
-        assert!(delivered.is_null());
+        let decoded = output.try_to_rust();
+        assert_eq!(decoded, Ok(expected));
     };
     with_event_queue(run).unwrap();
 }
