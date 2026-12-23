@@ -11,14 +11,6 @@ void D_InitJoystickEvent(event_t *event, int buttons, int x, int y,
     event->data5 = look;
 }
 
-void D_PostJoystickEvent(int buttons, int x, int y, int strafe, int look)
-{
-    event_t event;
-
-    D_InitJoystickEvent(&event, buttons, x, y, strafe, look);
-    D_PostEvent(&event);
-}
-
 void D_InitQuitEvent(event_t *event)
 {
     event->type = ev_quit;

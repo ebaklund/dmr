@@ -217,6 +217,34 @@ pub unsafe extern "C" fn D_PostQuitEvent() {
     }
 }
 
+/// Posts a joystick event.
+///
+/// # Safety
+///
+/// Access to the event queue must not overlap with another queue operation.
+#[no_mangle]
+pub unsafe extern "C" fn D_PostJoystickEvent(
+    buttons: c_int,
+    x: c_int,
+    y: c_int,
+    strafe: c_int,
+    look: c_int,
+) {
+    let event = Event::Joystick {
+        buttons,
+        x,
+        y,
+        strafe,
+        look,
+    };
+    let mut c_event = CEvent::from(event);
+
+    unsafe {
+        write_c_event(event, &mut c_event);
+        D_PostEvent(&c_event);
+    }
+}
+
 /// Copies the next event into caller-provided storage.
 ///
 /// # Safety
@@ -242,17 +270,6 @@ mod tests {
     use super::{CEvent, D_PopEvent, D_PostEvent, Event, EventType};
     use serial_test::serial;
     use std::mem::MaybeUninit;
-
-    extern "C" {
-        #[link_name = "D_PostJoystickEvent"]
-        fn post_joystick_event(
-            buttons: std::ffi::c_int,
-            x: std::ffi::c_int,
-            y: std::ffi::c_int,
-            strafe: std::ffi::c_int,
-            look: std::ffi::c_int,
-        );
-    }
 
     #[test]
     fn event_types_are_identified() {
@@ -283,36 +300,6 @@ mod tests {
             data4: MaybeUninit::uninit(),
             data5: MaybeUninit::uninit(),
         }
-    }
-
-    #[test]
-    #[serial(event_queue)]
-    fn joystick_events_are_delivered_with_buttons_and_axes() {
-        let buttons = i32::MAX;
-        let x = 12;
-        let y = -4;
-        let strafe = 7;
-        let look = -3;
-        let mut output = MaybeUninit::<CEvent>::uninit();
-
-        unsafe { post_joystick_event(buttons, x, y, strafe, look) };
-
-        let event = unsafe { D_PopEvent(output.as_mut_ptr()) };
-        assert_eq!(event, output.as_mut_ptr());
-
-        let event = unsafe { output.assume_init() };
-        assert_eq!(event.event_type, EventType::Joystick as i32);
-        assert_eq!(
-            unsafe { event.try_to_rust() },
-            Ok(Event::Joystick {
-                buttons,
-                x,
-                y,
-                strafe,
-                look,
-            })
-        );
-        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
     }
 
     #[test]

@@ -1,4 +1,7 @@
-use dmr::game::d_event::{write_c_event, CEvent, D_PopEvent, D_PostQuitEvent, EventType};
+use dmr::game::d_event::{
+    write_c_event, CEvent, D_PopEvent, D_PostJoystickEvent, D_PostQuitEvent, EventType,
+};
+
 use dmr::game::event::Event;
 use serial_test::serial;
 use std::ffi::c_int;
@@ -206,6 +209,47 @@ fn quit_request_is_delivered() {
         let delivered = D_PopEvent(&mut output);
         assert_eq!(delivered, std::ptr::addr_of_mut!(output));
         assert_eq!(output.event_type(), expected.event_type());
+
+        let delivered = D_PopEvent(&mut output);
+        assert!(delivered.is_null());
+    }
+}
+
+#[test]
+#[serial(event_queue)]
+fn joystick_input_is_delivered_with_buttons_and_axes() {
+    unsafe {
+        let buttons = 1_i32 << joybfire;
+        let initial_buttons = 1_i32 << joybstrafe;
+        assert_ne!(buttons, initial_buttons);
+
+        let x = 12000;
+        let y = -14000;
+        let strafe = 16000;
+        let look = -18000;
+        let mut output = CEvent::from(Event::Joystick {
+            buttons: initial_buttons,
+            x: -x,
+            y: -y,
+            strafe: -strafe,
+            look: -look,
+        });
+
+        D_PostJoystickEvent(buttons, x, y, strafe, look);
+
+        let delivered = D_PopEvent(&mut output);
+        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(output.event_type(), Ok(EventType::Joystick));
+        assert_eq!(
+            output.try_to_rust(),
+            Ok(Event::Joystick {
+                buttons,
+                x,
+                y,
+                strafe,
+                look,
+            })
+        );
 
         let delivered = D_PopEvent(&mut output);
         assert!(delivered.is_null());
