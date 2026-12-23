@@ -58,13 +58,18 @@ void D_PostKeyUpEvent(int key)
     D_PostEvent(&event);
 }
 
+void D_InitMouseEvent(event_t *event, int buttons, int x, int y)
+{
+    event->type = ev_mouse;
+    event->data1 = buttons;
+    event->data2 = x;
+    event->data3 = y;
+}
+
 void D_PostMouseEvent(int buttons, int x, int y)
 {
     event_t event;
 
-    event.type = ev_mouse;
-    event.data1 = buttons;
-    event.data2 = x;
-    event.data3 = y;
+    D_InitMouseEvent(&event, buttons, x, y);
     D_PostEvent(&event);
 }

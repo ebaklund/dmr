@@ -104,8 +104,8 @@ For events, the intended separation is:
 - Input producers use variant-specific, by-value posting interfaces.
   Temporary C adapters construct `event_t` values and forward them to the
   existing ring.
-- `D_InitQuitEvent`, `D_InitKeyDownEvent`, and `D_InitKeyUpEvent` initialize
-  C events and are used by their respective posting adapters.
+- C initializers for quit, key-down, key-up, and mouse events are used by
+  their respective posting adapters.
 - The key-down integration test in `tests/d_event.rs` depends on initialization
   that it cannot safely verify. Build and test results for this change are
   not yet known.
@@ -115,8 +115,8 @@ For events, the intended separation is:
 
 **Before connecting `VecDeque<Event>` to the live path:**
 - Prepare C output initializers so Rust can reconstruct caller-owned events
-  using C's event tags. Quit, key-down, and key-up initializers exist and are
-  used by their posting adapters; mouse and joystick remain.
+  using C's event tags. Quit, key-down, key-up, and mouse initializers exist
+  and are used by their posting adapters; joystick remains.
 - Account for unknown types while the raw posting interface remains. Current
   game producers post only known kinds.
 - Integrate the growing `VecDeque<Event>` without reproducing the ring's
