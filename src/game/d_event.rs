@@ -2,7 +2,6 @@ use crate::game::event::{Event, EventQueue};
 use std::cell::RefCell;
 use std::ffi::c_int;
 use std::mem::MaybeUninit;
-use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 extern "C" {
@@ -270,20 +269,6 @@ pub extern "C" fn D_PostJoystickEvent(
         look,
     };
     with_active_queue(|queue| queue.push_back(event));
-}
-
-/// Writes the next event into caller-provided storage, or returns null when empty.
-///
-/// # Safety
-///
-/// `output` must point to writable, properly aligned storage for a `CEvent`.
-#[no_mangle]
-pub unsafe extern "C" fn D_PopEvent(output: *mut CEvent) -> *mut CEvent {
-    let Some(event) = with_active_queue(EventQueue::pop_front) else {
-        return ptr::null_mut();
-    };
-    unsafe { write_c_event(event, output) };
-    output
 }
 
 pub fn process_queued_events(mut dispatch: impl FnMut(Event)) {

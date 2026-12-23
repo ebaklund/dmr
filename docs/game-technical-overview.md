@@ -119,12 +119,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   `process_queued_events` pops one event at a time and releases the queue borrow
   before invoking its callback. `D_ProcessQueuedEvents` writes each event with
   its C initializer and calls `D_DispatchEvent`.
-- `D_PopEvent` also writes popped events through the C initializers. It remains
-  declared for C but is currently called only by Rust tests.
-- A posting or popping call without an active queue on its thread panics
-  inside an `extern "C"` function and aborts the process. The traced game path
-  calls these functions within the session; direct public calls can occur
-  outside it.
+- A posting call or `D_ProcessQueuedEvents` without an active queue on its
+  thread panics inside an `extern "C"` function and aborts the process. The
+  traced game path calls these functions within the session; direct public
+  calls can occur outside it.
 - `I_Quit` and `I_Error` call C `exit`; normal Rust stack destruction cannot
   be assumed on those paths.
 - The former 64-slot ring and raw `D_PostEvent` interface have been removed.
