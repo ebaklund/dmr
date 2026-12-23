@@ -42,14 +42,19 @@ void D_PostKeyDownEvent(int key, int localized_key, int typed_char)
     D_PostEvent(&event);
 }
 
+void D_InitKeyUpEvent(event_t *event, int key)
+{
+    event->type = ev_keyup;
+    event->data1 = key;
+    event->data2 = '\0';
+    event->data3 = '\0';
+}
+
 void D_PostKeyUpEvent(int key)
 {
     event_t event;
 
-    event.type = ev_keyup;
-    event.data1 = key;
-    event.data2 = '\0';
-    event.data3 = '\0';
+    D_InitKeyUpEvent(&event, key);
     D_PostEvent(&event);
 }
 

@@ -12,6 +12,9 @@ extern "C" {
 
     #[link_name = "D_InitKeyDownEvent"]
     fn init_key_down_event(event: *mut CEvent, key: c_int, localized_key: c_int, typed_char: c_int);
+
+    #[link_name = "D_InitKeyUpEvent"]
+    fn init_key_up_event(event: *mut CEvent, key: c_int);
 }
 
 #[test]
@@ -93,4 +96,22 @@ fn key_press_preserves_key_and_characters() {
             typed_char,
         })
     );
+}
+
+#[test]
+fn key_release_preserves_key() {
+    let key = i32::from(b'y');
+    let mut event = CEvent::from(Event::KeyDown {
+        key: i32::from(b'a'),
+        localized_key: i32::from(b'b'),
+        typed_char: i32::from(b'C'),
+    });
+
+    let event = unsafe {
+        init_key_up_event(&mut event, key);
+        assert_eq!(event.event_type(), Ok(EventType::KeyUp));
+        event.try_to_rust()
+    };
+
+    assert_eq!(event, Ok(Event::KeyUp { key }));
 }
