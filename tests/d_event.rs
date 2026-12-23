@@ -15,6 +15,20 @@ extern "C" {
 
     #[link_name = "D_InitKeyUpEvent"]
     fn init_key_up_event(event: *mut CEvent, key: c_int);
+
+    static mut joybfire: c_int;
+    static mut joybstrafe: c_int;
+
+    #[link_name = "D_InitJoystickEvent"]
+    fn init_joystick_event(
+        event: *mut CEvent,
+        buttons: c_int,
+        x: c_int,
+        y: c_int,
+        strafe: c_int,
+        look: c_int,
+    );
+
 }
 
 #[test]
@@ -114,4 +128,43 @@ fn key_release_preserves_key() {
     };
 
     assert_eq!(event, Ok(Event::KeyUp { key }));
+}
+
+#[test]
+fn joystick_event_preserves_buttons_and_axes() {
+    unsafe {
+        let buttons = 1_i32 << joybfire;
+        let initial_buttons = 1_i32 << joybstrafe;
+        assert_ne!(buttons, initial_buttons);
+
+        let x = 12000;
+        let y = -14000;
+        let strafe = 16000;
+        let look = -18000;
+        let mut event = CEvent::from(Event::Joystick {
+            buttons: initial_buttons,
+            x: -x,
+            y: -y,
+            strafe: -strafe,
+            look: -look,
+        });
+
+        init_quit_event(&mut event);
+        assert_eq!(event.event_type(), Ok(EventType::Quit));
+
+        init_joystick_event(&mut event, buttons, x, y, strafe, look);
+        assert_eq!(event.event_type(), Ok(EventType::Joystick));
+
+        let event = event.try_to_rust();
+        assert_eq!(
+            event,
+            Ok(Event::Joystick {
+                buttons,
+                x,
+                y,
+                strafe,
+                look,
+            })
+        );
+    }
 }

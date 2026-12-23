@@ -1,15 +1,21 @@
 #include "d_event.h"
 
+void D_InitJoystickEvent(event_t *event, int buttons, int x, int y,
+                         int strafe, int look)
+{
+    event->type = ev_joystick;
+    event->data1 = buttons;
+    event->data2 = x;
+    event->data3 = y;
+    event->data4 = strafe;
+    event->data5 = look;
+}
+
 void D_PostJoystickEvent(int buttons, int x, int y, int strafe, int look)
 {
     event_t event;
 
-    event.type = ev_joystick;
-    event.data1 = buttons;
-    event.data2 = x;
-    event.data3 = y;
-    event.data4 = strafe;
-    event.data5 = look;
+    D_InitJoystickEvent(&event, buttons, x, y, strafe, look);
     D_PostEvent(&event);
 }
 

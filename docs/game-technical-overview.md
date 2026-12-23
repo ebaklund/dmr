@@ -106,8 +106,8 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - Input producers use variant-specific, by-value adapters in
   `dmc/src/d_event.c`. These construct C events and forward them to
   `D_PostEvent` in `src/game/d_event.rs`.
-- The quit, key-down, key-up, and mouse initializers use C's event tags.
-  Their posting adapters use them before posting.
+- C output initializers exist for all five event variants. Their posting
+  adapters use them before posting.
 - The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
   `D_PopEvent` is implemented in `src/game/d_event.rs`.
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
@@ -149,6 +149,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   `quit_request_is_delivered` call the respective C adapters and the Rust ring,
   but do not exercise SDL or the input producers. Inline queue tests use the
   `serial(event_queue)` key.
+- `joystick_event_preserves_buttons_and_axes` in `tests/d_event.rs` tests the
+  C initializer without hardware. It starts with initialized payload fields
+  and derives button masks from the C control bindings; it does not use SDL or
+  the queue.
 - `tests/d_event.rs` attempts to test the key-down adapter and ring. Its
   `assume_init` and `try_to_rust` calls rely on the event and required payload
   fields already being initialized; they cannot safely detect a regression

@@ -131,6 +131,8 @@ typedef enum
 
 // Called by IO functions when input is detected.
 void D_PostEvent (event_t *ev);
+
+void D_InitJoystickEvent(event_t *event, int buttons, int x, int y, int strafe, int look);
 void D_PostJoystickEvent(int buttons, int x, int y, int strafe, int look);
 
 void D_InitMouseEvent(event_t *event, int buttons, int x, int y);
