@@ -1553,7 +1553,7 @@ static int G_GotoNextLevel(void)
 //
 // M_Responder
 //
-boolean M_Responder(event_t* ev)
+int M_Responder(event_t* ev)
 {
   int ch;
   int key;

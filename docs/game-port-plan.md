@@ -102,15 +102,20 @@ For events, the intended separation is:
 - Integration tests cover the facades, FIFO, a large burst, second-session
   rejection, and posting during queue processing. The processing test does not
   exercise the C callback or responder policy.
+- `M_Responder` now returns C `int`. `tests/m_responder.rs` calls it directly
+  for key-release and menu-back cases; it does not test dispatcher ordering.
 
 **Outstanding:**
 
 - Verify the cutover with focused tests, a build, and an appropriate game run.
+- Run `cargo test --test m_responder` and `cargo build` to verify the menu
+  responder change and its tests.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C dispatch remains, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
   independently declared C and Rust event tags agree.
 - Finish migrating dispatch, preserving responder order and `storedemo`.
+  Establish the `G_Responder` return ABI before calling it directly from Rust.
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.

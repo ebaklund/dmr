@@ -172,6 +172,14 @@ When `storedemo` is false, `D_ProcessEvents` calls Rust
 1. `M_Responder(ev)`. If it returns true, the event is consumed.
 2. `G_Responder(ev)`, only if the menu responder did not consume the event.
 
+`M_Responder` returns C `int`. `G_Responder` returns `boolean`, whose
+definition in `dmc/src/doomtype.h` is conditional; establish its actual ABI
+before declaring a direct Rust call.
+
+`tests/m_responder.rs` calls the menu responder directly. Its menu-back test
+leaves the menu open; the key-release test returns before examining menu state.
+`M_ClearMenus` is file-local and cannot be called directly by the Rust test.
+
 Within `G_Responder`, spy-mode and demo/title handling can return before the
 state-specific responders. Otherwise, in `GS_LEVEL`, it tries the HUD/chat,
 status-bar, and automap responders before general gameplay handling. In
