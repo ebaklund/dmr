@@ -103,10 +103,11 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ## Input event path
 
 ### Queue and FFI boundary
-- Key-up and mouse-wheel producers in `dmc/src/i_input.c` call `D_PostEvent` in
-  `src/game/d_event.rs`. Key-down, mouse movement and button changes, joystick,
-  and queued quit use variant-specific adapters in `dmc/src/d_event.c`. These
-  adapters construct C events and forward them to `D_PostEvent`.
+- The key-up producer in `dmc/src/i_input.c` calls `D_PostEvent` in
+  `src/game/d_event.rs`. Key-down, mouse movement, button changes and wheel
+  events, joystick, and queued quit use variant-specific adapters in
+  `dmc/src/d_event.c`. These adapters construct C events and forward them to
+  `D_PostEvent`.
 - The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
   `D_PopEvent` is implemented in `src/game/d_event.rs`.
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
@@ -140,8 +141,7 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   |---|---|
   | `D_PostKeyDownEvent` (`d_event.c`), called by `I_HandleKeyboardEvent` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
   | `I_HandleKeyboardEvent` (`i_input.c`), key-up | `data1`–`data3`; `data2` and `data3` are zero. |
-  | `D_PostMouseEvent` (`d_event.c`), called by `I_ReadMouse` and `UpdateMouseButtonState` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
-  | `MapMouseWheelToButtons` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` remain zero because the events have static storage. |
+  | `D_PostMouseEvent` (`d_event.c`), called by `I_ReadMouse`, `UpdateMouseButtonState`, and `MapMouseWheelToButtons` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
   | `D_PostJoystickEvent` (`d_event.c`), called by `I_UpdateJoystick` | All five payload fields. |
   | `D_PostQuitEvent` (`d_event.c`), called by `I_GetEvent` | None. |
 

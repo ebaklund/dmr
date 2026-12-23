@@ -352,31 +352,17 @@ static void MapMouseWheelToButtons(SDL_MouseWheelEvent *wheel)
     // SDL2 distinguishes button events from mouse wheel events.
     // We want to treat the mouse wheel as two buttons, as per
     // SDL1
-    static event_t up, down;
-    int button;
-
-    if (wheel->y <= 0)
-    {   // scroll down
-        button = 4;
-    }
-    else
-    {   // scroll up
-        button = 3;
-    }
+    int scroll_up = 3;
+    int scroll_down = 4;
+    int button = (wheel->y <= 0) ? scroll_down : scroll_up;
 
     // post a button down event
     mouse_button_state |= (1 << button);
-    down.type = ev_mouse;
-    down.data1 = mouse_button_state;
-    down.data2 = down.data3 = 0;
-    D_PostEvent(&down);
+    D_PostMouseEvent(mouse_button_state, 0, 0);
 
     // post a button up event
     mouse_button_state &= ~(1 << button);
-    up.type = ev_mouse;
-    up.data1 = mouse_button_state;
-    up.data2 = up.data3 = 0;
-    D_PostEvent(&up);
+    D_PostMouseEvent(mouse_button_state, 0, 0);
 }
 
 void I_HandleMouseEvent(SDL_Event *sdlevent)
