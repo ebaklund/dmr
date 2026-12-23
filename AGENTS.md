@@ -9,6 +9,27 @@ original game's features and behavior. The C implementation remains part of the
 application during the transition and should be retired as its behavior is
 ported and verified. Unsafe regions must be rewritten with the end goal of becoming safe.
 
+## Architecture
+
+- Target an Entity-Component-System (ECS) architecture for the game world:
+  entities have identity and are composed of components; systems operate on
+  component data. Keep responsibilities that are not entity behavior, such as
+  event transport, separate rather than forcing them into ECS.
+- Derive component boundaries and system scheduling from the behavior being
+  ported. Preserve behaviorally significant update order, timing, identity and
+  lifetimes, including where they affect demos. Do not assume ECS automatically
+  improves performance or permits parallel execution.
+- Define Doom-facing contracts for filesystem access, device I/O, video,
+  audio and timing. A Doom-specific game-engine adapter translates those
+  contracts to the selected engine and platform. Game code should not depend
+  on concrete engine or operating-system APIs.
+- Keep Doom-specific rules and presentation decisions on the game side of the
+  boundary. Trace existing behavior before dividing rendering, resource and
+  audio responsibilities between the game and the adapter.
+- A compatible replacement engine must provide the capabilities and behavior
+  required by the contracts. The game-engine adapter is a lasting boundary,
+  distinct from the temporary C-ABI facades used during porting.
+
 ## Current architecture boundary
 
 - Rust application and ported code live under `src/`.

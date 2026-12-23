@@ -201,10 +201,10 @@ remaining C calls and configuration behavior are accounted for and tested.
 
 - Trace SDL initialization, window/video behavior, input production, clocks,
   and platform shutdown.
-- Port each service behind an appropriate Rust boundary while preserving its
-  interactions with events and the game loop.
+- Port each service behind Doom-facing contracts and the game-engine adapter,
+  preserving its interactions with events and the game loop.
 - Evaluate existing libraries against this project's behavior and dependency
-  constraints before selecting a platform abstraction.
+  constraints before selecting an implementation.
 
 **Checkpoint:** Migrated platform services initialize, operate, and shut down
 correctly in the application, with input and timing behavior checked.
@@ -238,8 +238,8 @@ including the demo and input paths that the application supports.
 - Trace level loading, map data, player state, thinkers, movement, collision,
   enemies, weapons, interactions, and game rules.
 - Port foundational types and isolated behaviors before the systems that
-  depend on them. Preserve update order, fixed-point behavior, and shared
-  state transitions.
+  depend on them. Move the game-world model toward ECS while preserving update
+  order, fixed-point behavior, and shared state transitions.
 
 **Checkpoint:** Representative gameplay and level transitions behave as
   before, with focused tests for migrated simulation rules.
