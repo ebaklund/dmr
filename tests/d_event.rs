@@ -309,3 +309,24 @@ fn mouse_input_is_delivered_with_buttons_and_movement() {
         assert!(D_PopEvent(&mut output).is_null());
     }
 }
+
+#[test]
+#[serial(event_queue)]
+fn different_event_types_are_delivered_in_posting_order() {
+    let mut output = CEvent::from(Event::Quit);
+
+    unsafe {
+        post_key_up_event(i32::from(b'a'));
+        D_PostQuitEvent();
+
+        let delivered = D_PopEvent(&mut output);
+        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(output.event_type(), Ok(EventType::KeyUp));
+
+        let delivered = D_PopEvent(&mut output);
+        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(output.event_type(), Ok(EventType::Quit));
+
+        assert!(D_PopEvent(&mut output).is_null());
+    }
+}
