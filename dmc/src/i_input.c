@@ -258,29 +258,18 @@ void I_HandleKeyboardEvent(SDL_Event *sdlevent)
             event.data3 = GetTypedChar(&sdlevent->key.keysym);
 
             if (event.data1 != 0)
-            {
                 D_PostKeyDownEvent(event.data1, event.data2, event.data3);
-            }
+
             break;
 
         case SDL_KEYUP:
-            event.type = ev_keyup;
             event.data1 = TranslateKey(&sdlevent->key.keysym);
 
-            // data2/data3 are initialized to zero for ev_keyup.
-            // For ev_keydown it's the shifted Unicode character
-            // that was typed, but if something wants to detect
-            // key releases it should do so based on data1
-            // (key ID), not the printable char.
-
-            event.data2 = 0;
-            event.data3 = 0;
-
             if (event.data1 != 0)
-            {
-                D_PostEvent(&event);
-            }
+                D_PostKeyUpEvent(event.data1);
+
             break;
+
 
         default:
             break;
