@@ -336,23 +336,25 @@ fn mouse_input_is_delivered_with_buttons_and_movement() {
 #[test]
 #[serial(event_queue)]
 fn different_event_types_are_delivered_in_posting_order() {
+    let key = i32::from(b'a');
     let mut output = CEvent::from(Event::Quit);
+    let mut delivered = Vec::new();
+    let mut output_types = Vec::new();
 
     let run = || unsafe {
-        post_key_up_event(i32::from(b'a'));
+        post_key_up_event(key);
         D_PostQuitEvent();
 
-        let delivered = D_PopEvent(&mut output);
-        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
-        assert_eq!(output.event_type(), Ok(EventType::KeyUp));
-
-        let delivered = D_PopEvent(&mut output);
-        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
-        assert_eq!(output.event_type(), Ok(EventType::Quit));
-
-        assert!(D_PopEvent(&mut output).is_null());
+        process_queued_events(|event| {
+            delivered.push(event);
+            write_c_event(event, &mut output);
+            output_types.push(output.event_type());
+        });
     };
     with_event_queue(run).unwrap();
+
+    assert_eq!(delivered, [Event::KeyUp { key }, Event::Quit]);
+    assert_eq!(output_types, [Ok(EventType::KeyUp), Ok(EventType::Quit)]);
 }
 
 #[test]
