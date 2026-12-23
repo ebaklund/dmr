@@ -452,27 +452,12 @@ static int AccelerateMouseY(int val)
 void I_ReadMouse(void)
 {
     int x, y;
-    event_t ev;
-
     SDL_GetRelativeMouseState(&x, &y);
 
-    if (x != 0 || y != 0)
-    {
-        ev.type = ev_mouse;
-        ev.data1 = mouse_button_state;
-        ev.data2 = AccelerateMouse(x);
+    if (x == 0 && y == 0)
+        return;
 
-        if (true || !novert) // [crispy] moved to src/*/g_game.c
-        {
-            ev.data3 = -AccelerateMouseY(y); // [crispy]
-        }
-        else
-        {
-            ev.data3 = 0;
-        }
-
-        // XXX: undefined behaviour since event is scoped to
-        // this function
-        D_PostEvent(&ev);
-    }
+    x = AccelerateMouse(x);
+    y = -AccelerateMouseY(y);
+    D_PostMouseEvent(mouse_button_state, x, y);
 }

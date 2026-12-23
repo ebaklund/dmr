@@ -31,3 +31,14 @@ void D_PostKeyDownEvent(int key, int localized_key, int typed_char)
     event.data3 = typed_char;
     D_PostEvent(&event);
 }
+
+void D_PostMouseEvent(int buttons, int x, int y)
+{
+    event_t event;
+
+    event.type = ev_mouse;
+    event.data1 = buttons;
+    event.data2 = x;
+    event.data3 = y;
+    D_PostEvent(&event);
+}
