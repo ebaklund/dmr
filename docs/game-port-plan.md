@@ -92,9 +92,8 @@ For events, the intended separation is:
 - `src/game/d_event.rs` contains the C-facing event ring used by the input
   producers and C dispatcher. `src/game/event.rs` defines a variant-specific
   `Event` and a separate, not-yet-live `VecDeque<Event>`.
-- Quit and joystick posting facades are in Rust. Key-down, key-up, and mouse
-  posting adapters remain in `dmc/src/d_event.c`. All currently post C-shaped
-  events to the ring.
+- All five posting facades are in `src/game/d_event.rs`. They currently post
+  C-shaped events to the ring.
 - C output initializers exist for all five variants. The Rust facades use
   `write_c_event` to call the appropriate initializer before posting.
 - `CEvent` uses `MaybeUninit` payloads. `try_to_rust` requires initialized
@@ -102,8 +101,9 @@ For events, the intended separation is:
   guarantee.
 - `D_ProcessEvents` checks `storedemo`, sends events to the menu first, and
   sends unconsumed events to gameplay.
-- Integration tests cover quit and joystick posting without input hardware.
-  The key-down test reads output whose initialization it cannot safely verify.
+- Integration tests exercise the posting facades without input hardware. Tests
+  that decode queue output cannot safely detect every uninitialized-field
+  regression.
 
 **Outstanding:**
 

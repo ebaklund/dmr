@@ -109,9 +109,9 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   `i_input.c`, `i_joystick.c`, and `doom/d_main.c`).
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This does not enforce exclusive access through the public API.
-- Key-down, key-up, and mouse posting adapters remain in `dmc/src/d_event.c`.
-  Quit and joystick posting adapters are in `src/game/d_event.rs`. All forward
-  C-shaped events to `D_PostEvent`.
+- All five posting facades are in `src/game/d_event.rs`. They forward C-shaped
+  events to `D_PostEvent`; their C output initializers remain in
+  `dmc/src/d_event.c`.
 - C output initializers exist for all five event variants. Their posting
   adapters use them before posting.
 - The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
@@ -124,7 +124,7 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   live transport. The replacement must not reproduce the ring's overflow loss.
 - C's `event_t` contains an `int` type field and five `int` payload fields.
   The FFI `CEvent` uses `c_int` and five `MaybeUninit<c_int>` payload fields.
-  Some C producers leave payload fields uninitialized; the ring copies the
+  Some C initializers leave payload fields uninitialized; the ring copies the
   event without reading them. The existing conversions require the independently
   declared C and Rust event type values to agree.
 - The C-facing `EventType` mirrors the event kinds in `d_event.h`.
@@ -145,9 +145,9 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 
   | Posting facade | Initialized payload |
   |---|---|
-  | `D_PostKeyDownEvent` in `d_event.c` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
-  | `D_PostKeyUpEvent` in `d_event.c` | `data1`–`data3`; `data2` and `data3` are zero. |
-  | `D_PostMouseEvent` in `d_event.c` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
+  | `D_PostKeyDownEvent` in `d_event.rs` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
+  | `D_PostKeyUpEvent` in `d_event.rs` | `data1`–`data3`; `data2` and `data3` are zero. |
+  | `D_PostMouseEvent` in `d_event.rs` | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
   | `D_PostJoystickEvent` in `d_event.rs` | All five payload fields. |
   | `D_PostQuitEvent` in `d_event.rs` | None. |
 
@@ -159,10 +159,9 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   C initializer without hardware. It starts with initialized payload fields
   and derives button masks from the C control bindings; it does not use SDL or
   the queue.
-- `tests/d_event.rs` attempts to test the key-down adapter and ring. Its
-  `assume_init` and `try_to_rust` calls rely on the event and required payload
-  fields already being initialized; they cannot safely detect a regression
-  that leaves those values uninitialized.
+- Queue integration tests that decode payloads with `try_to_rust` require the
+  relevant fields to be initialized. They cannot safely detect every regression
+  that leaves those fields uninitialized.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
   joystick button masks can therefore affect its modifier handling.
 - `M_Responder` consumes quit events before `G_Responder` is called, including

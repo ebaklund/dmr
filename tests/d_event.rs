@@ -22,6 +22,12 @@ extern "C" {
     #[link_name = "D_PostKeyUpEvent"]
     fn post_key_up_event(key: c_int);
 
+    #[link_name = "D_PostMouseEvent"]
+    fn post_mouse_event(buttons: c_int, x: c_int, y: c_int);
+
+    static mut mousebfire: c_int;
+    static mut mousebstrafe: c_int;
+
     static mut joybfire: c_int;
     static mut joybstrafe: c_int;
 
@@ -275,5 +281,31 @@ fn joystick_input_is_delivered_with_buttons_and_axes() {
 
         let delivered = D_PopEvent(&mut output);
         assert!(delivered.is_null());
+    }
+}
+
+#[test]
+#[serial(event_queue)]
+fn mouse_input_is_delivered_with_buttons_and_movement() {
+    unsafe {
+        let buttons = 1_i32 << mousebfire;
+        let initial_buttons = 1_i32 << mousebstrafe;
+        assert_ne!(buttons, initial_buttons);
+
+        let x = 12;
+        let y = -4;
+        let mut output = CEvent::from(Event::Mouse {
+            buttons: initial_buttons,
+            x: -x,
+            y: -y,
+        });
+
+        post_mouse_event(buttons, x, y);
+
+        let delivered = D_PopEvent(&mut output);
+        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(output.event_type(), Ok(EventType::Mouse));
+        assert_eq!(output.try_to_rust(), Ok(Event::Mouse { buttons, x, y }));
+        assert!(D_PopEvent(&mut output).is_null());
     }
 }

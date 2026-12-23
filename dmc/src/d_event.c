@@ -39,11 +39,3 @@ void D_InitMouseEvent(event_t *event, int buttons, int x, int y)
     event->data2 = x;
     event->data3 = y;
 }
-
-void D_PostMouseEvent(int buttons, int x, int y)
-{
-    event_t event;
-
-    D_InitMouseEvent(&event, buttons, x, y);
-    D_PostEvent(&event);
-}

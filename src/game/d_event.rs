@@ -237,6 +237,22 @@ pub unsafe extern "C" fn D_PostKeyUpEvent(key: c_int) {
     }
 }
 
+/// Posts a mouse event.
+///
+/// # Safety
+///
+/// Access to the event queue must not overlap with another queue operation.
+#[no_mangle]
+pub unsafe extern "C" fn D_PostMouseEvent(buttons: c_int, x: c_int, y: c_int) {
+    let event = Event::Mouse { buttons, x, y };
+    let mut c_event = MaybeUninit::<CEvent>::uninit();
+
+    unsafe {
+        write_c_event(event, c_event.as_mut_ptr());
+        D_PostEvent(c_event.as_ptr());
+    }
+}
+
 /// Posts a quit event.
 ///
 /// # Safety
