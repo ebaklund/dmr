@@ -80,9 +80,21 @@ When the user arsk for a work package, the following rules must be followed.
 - If a task cannot fit safely in one package, propose an ordered sequence of
   smaller packages. Do not combine unrelated cleanup or refactoring.
 - Stop at the requested implementation or review boundary.
-- The work steps shall be presented by you as cut-and-paste ready code snipped with information on where they should be pasted (file and line number).
-The snippets must be presented in descending order according to line number.
-Never says that something should be included; show insead explicitly the snippet to include. 
+- The work steps shall be presented by you as cut-and-paste ready code snipped with
+  information on where they should be pasted (file and line number).
+  The snippets must be presented in descending order according to line number. 
+  Never say that something should be included; show instead explicitly the snippet to include. 
+- Before sending a work-package proposal, check it against this section and the
+  applicable safety and validation rules. State the package's single behavior
+  and count implementation lines added and removed across Rust and C. List
+  tests, declarations, and mechanical integration edits separately. Check that
+  the complete first package has snippets at current locations and can be
+  built and validated independently. Revise the proposal if any check fails.
+- When correcting a work-package proposal, provide the corrected first package
+  in the same response, not just an acknowledgment or plan. If a safe, complete
+  package cannot yet be established, investigate the specific blocker and its
+  necessary prerequisite. If it remains unresolved, state it rather than inventing
+  a package or presenting a composite as one.
 
 ## Unsafe regions
 - All idiomatic Rust production code should be safe.
