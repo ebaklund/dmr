@@ -1,4 +1,4 @@
-use dmr::game::d_event::{CEvent, D_PopEvent, EventType};
+use dmr::game::d_event::{write_c_event, CEvent, D_PopEvent, EventType};
 use dmr::game::event::Event;
 use std::ffi::c_int;
 use std::mem::MaybeUninit;
@@ -167,4 +167,22 @@ fn joystick_event_preserves_buttons_and_axes() {
             })
         );
     }
+}
+
+#[test]
+fn key_release_is_written_for_c_dispatch() {
+    let key = i32::from(b'y');
+    let mut output = CEvent::from(Event::KeyDown {
+        key: i32::from(b'a'),
+        localized_key: i32::from(b'b'),
+        typed_char: i32::from(b'C'),
+    });
+
+    let event = unsafe {
+        write_c_event(Event::KeyUp { key }, &mut output);
+        assert_eq!(output.event_type(), Ok(EventType::KeyUp));
+        output.try_to_rust()
+    };
+
+    assert_eq!(event, Ok(Event::KeyUp { key }));
 }

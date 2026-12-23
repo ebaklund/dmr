@@ -2,7 +2,31 @@
 use crate::game::event::Event;
 use std::ffi::c_int;
 use std::mem::MaybeUninit;
+
 use std::ptr;
+extern "C" {
+    #[link_name = "D_InitKeyDownEvent"]
+    fn init_key_down_event(event: *mut CEvent, key: c_int, localized_key: c_int, typed_char: c_int);
+
+    #[link_name = "D_InitKeyUpEvent"]
+    fn init_key_up_event(event: *mut CEvent, key: c_int);
+
+    #[link_name = "D_InitMouseEvent"]
+    fn init_mouse_event(event: *mut CEvent, buttons: c_int, x: c_int, y: c_int);
+
+    #[link_name = "D_InitJoystickEvent"]
+    fn init_joystick_event(
+        event: *mut CEvent,
+        buttons: c_int,
+        x: c_int,
+        y: c_int,
+        strafe: c_int,
+        look: c_int,
+    );
+
+    #[link_name = "D_InitQuitEvent"]
+    fn init_quit_event(event: *mut CEvent);
+}
 
 const EVENT_QUEUE_SLOTS: usize = 64;
 
@@ -135,6 +159,31 @@ impl From<Event> for CEvent {
             data4,
             data5,
         }
+    }
+}
+
+/// Writes a Rust event using the C event initializers.
+///
+/// # Safety
+///
+/// `output` must point to writable, properly aligned storage for a `CEvent`.
+pub unsafe fn write_c_event(event: Event, output: *mut CEvent) {
+    match event {
+        Event::KeyDown {
+            key,
+            localized_key,
+            typed_char,
+        } => init_key_down_event(output, key, localized_key, typed_char),
+        Event::KeyUp { key } => init_key_up_event(output, key),
+        Event::Mouse { buttons, x, y } => init_mouse_event(output, buttons, x, y),
+        Event::Joystick {
+            buttons,
+            x,
+            y,
+            strafe,
+            look,
+        } => init_joystick_event(output, buttons, x, y, strafe, look),
+        Event::Quit => init_quit_event(output),
     }
 }
 
