@@ -176,6 +176,9 @@ mod tests {
     use std::mem::MaybeUninit;
 
     extern "C" {
+        #[link_name = "D_PostQuitEvent"]
+        fn post_quit_event();
+
         #[link_name = "D_PostJoystickEvent"]
         fn post_joystick_event(
             buttons: std::ffi::c_int,
@@ -297,26 +300,17 @@ mod tests {
 
     #[test]
     #[serial(event_queue)]
-    fn quit_event_without_payload_is_delivered() {
-        let event = CEvent {
-            event_type: EventType::Quit as i32,
-            data1: MaybeUninit::uninit(),
-            data2: MaybeUninit::uninit(),
-            data3: MaybeUninit::uninit(),
-            data4: MaybeUninit::uninit(),
-            data5: MaybeUninit::uninit(),
-        };
+    fn quit_request_is_delivered() {
         let mut output = MaybeUninit::<CEvent>::uninit();
 
-        D_PostEvent(&event);
+        unsafe {
+            post_quit_event();
+            let event = D_PopEvent(output.as_mut_ptr());
 
-        let queued_event = unsafe { D_PopEvent(output.as_mut_ptr()) };
-        assert!(!queued_event.is_null());
-        assert_eq!(
-            unsafe { (*queued_event).event_type },
-            EventType::Quit as i32
-        );
-        assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
+            assert!(!event.is_null());
+            assert_eq!((*event).event_type, EventType::Quit as i32);
+            assert!(D_PopEvent(output.as_mut_ptr()).is_null());
+        };
     }
 
     #[test]

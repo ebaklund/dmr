@@ -449,15 +449,10 @@ void I_GetEvent(void)
 
             case SDL_QUIT:
                 if (screensaver_mode)
-                {
                     I_Quit();
-                }
                 else
-                {
-                    event_t event;
-                    event.type = ev_quit;
-                    D_PostEvent(&event);
-                }
+                    D_PostQuitEvent();
+
                 break;
 
             case SDL_WINDOWEVENT:

@@ -101,10 +101,11 @@ For events, the intended separation is:
   These conversions are not used by the active queue.
 - `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
   events to the menu first, and sends unconsumed events to gameplay.
-- `I_UpdateJoystick` uses a by-value posting interface. A temporary C adapter
-  constructs an `event_t` and forwards it to the existing ring.
-- Tests cover the Rust queue and facade. The joystick adapter test also calls C,
-  but does not exercise SDL or `I_UpdateJoystick`.
+- `I_UpdateJoystick` and the queued quit path in `I_GetEvent` use
+  variant-specific posting interfaces. Temporary C adapters construct
+  `event_t` values and forward them to the existing ring.
+- Tests cover the Rust queue and facade. The joystick and quit adapter tests
+  also call C, but do not exercise SDL or the input producers.
 
 **Before connecting `VecDeque<Event>` to the live path:**
 

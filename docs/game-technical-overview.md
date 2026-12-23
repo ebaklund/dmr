@@ -103,11 +103,12 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ## Input event path
 
 ### Queue and FFI boundary
-- C input producers in `dmc/src/i_input.c` and `i_video.c` call `D_PostEvent`
-  in `src/game/d_event.rs`. `I_UpdateJoystick` calls `D_PostJoystickEvent` in
-  `dmc/src/d_event.c`, which forwards to `D_PostEvent`. Both posting functions
-  and `D_PopEvent` are declared in `dmc/src/d_event.h`; `D_PopEvent` is
-  implemented in `src/game/d_event.rs`.
+- C input producers in `dmc/src/i_input.c` call `D_PostEvent` in
+  `src/game/d_event.rs`. `I_UpdateJoystick` and `I_GetEvent` call
+  `D_PostJoystickEvent` and `D_PostQuitEvent`, respectively, in
+  `dmc/src/d_event.c`; these adapters forward to `D_PostEvent`.
+  The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
+  `D_PopEvent` is implemented in `src/game/d_event.rs`.
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
   unconsumed posts make head equal tail, so the queue appears empty.
   `D_PopEvent` copies an event into caller-provided storage.
@@ -130,6 +131,9 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   unrepresented fields uninitialized. In particular, it leaves key-up
   `data2` and `data3` uninitialized, while the C keyboard producer sets them
   to zero. Neither conversion is used by the active queue.
+- `D_PostEvent` is a safe public Rust function, but it copies from an unchecked
+  pointer and accesses unsynchronized mutable state. Invalid pointers or
+  concurrent calls from safe Rust can cause undefined behavior.
 - Current C producers initialize the event type and these payload fields:
 
   | Producer | Initialized payload |
@@ -138,11 +142,12 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   | `I_ReadMouse` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` are left uninitialized. |
   | `UpdateMouseButtonState`, `MapMouseWheelToButtons` (`i_input.c`) | `data1`–`data3`; `data4` and `data5` remain zero because the events have static storage. |
   | `D_PostJoystickEvent` (`d_event.c`), called by `I_UpdateJoystick` | All five payload fields. |
-  | Queued quit in `I_GetEvent` (`i_video.c`) | None. |
+  | `D_PostQuitEvent` (`d_event.c`), called by `I_GetEvent` | None. |
 
-- `joystick_events_are_delivered_with_buttons_and_axes` calls the C adapter
-  and the Rust queue; it does not exercise SDL or `I_UpdateJoystick`.
-  Tests accessing the shared queue use the same `serial(event_queue)` key.
+- `joystick_events_are_delivered_with_buttons_and_axes` and
+  `quit_request_is_delivered` call the respective C adapters and the Rust ring.
+  They do not exercise SDL or the input producers. Tests accessing the shared
+  queue use the same `serial(event_queue)` key.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
   joystick button masks can therefore affect its modifier handling.
 - `M_Responder` consumes quit events before `G_Responder` is called, including

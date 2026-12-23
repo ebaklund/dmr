@@ -12,3 +12,11 @@ void D_PostJoystickEvent(int buttons, int x, int y, int strafe, int look)
     event.data5 = look;
     D_PostEvent(&event);
 }
+
+void D_PostQuitEvent(void)
+{
+    event_t event;
+
+    event.type = ev_quit;
+    D_PostEvent(&event);
+}

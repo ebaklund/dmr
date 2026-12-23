@@ -8,7 +8,6 @@ Replace the bundled C implementation with idiomatic Rust while preserving the
 original game's features and behavior. The C implementation remains part of the
 application during the transition and should be retired as its behavior is
 ported and verified. Unsafe regions must be rewritten with the end goal of becoming safe.
-If in doubt, change code to pass arguments by value instead of pointers over FFI.
 
 ## Current architecture boundary
 
@@ -64,7 +63,22 @@ When the user arsk for a work package, the following rules must be followed.
 The snippets must be presented in descending order according to line number.
 Never says that something should be included; show insead explicitly the snippet to include. 
 
+## Unsafe regions
+- All idiomatic Rust production code should be safe.
+- Rust testing code is allowed to be unsafe.
+- Rust FFI adaptors to C is allowed to be unsafe.
+- Isolate unsafe code inide FFI adapters where possible.
+- The "unsafe" keyword must never occur inside function or macro arguments.
+- The "unsafe" keyword should not occur more multiple times in a code block.
+- When addressing an unsafe pattern, first investigate whether its cause can be
+  removed so that the operation can use a safe abstraction.
+- Remenmber that at the end that the whole code base will be in Rust and that unsafe code will almost all be gone,
+  so work that creates new unsafe code is likely counter productive.
+- If in doubt, change code to pass arguments by value instead of pointers over FFI.
+
 ## Testing
+- Test code shold not be in the same file as the production code.
+  Organize all  tests under a "tests" folder. 
 - Design tests in dependency order: construction or initialization first,
   then reset, then operations that depend on the initialized state. Use the
   public constructor when it should establish the required state.
@@ -146,11 +160,6 @@ Assist the user with:
   domain-specific libraries when they may offer a better fit. Compare relevant
   alternatives for suitability, compatibility, complexity, and dependency cost.
   Explain why a custom or lower-level solution is preferable when proposing one.
-- When addressing an unsafe pattern, first investigate whether its cause can be
-  removed so that the operation can use a safe abstraction. If unsafe code is
-  still necessary, confine it to the smallest appropriate boundary.
-  Remenmber that at the end that the whole code base will be in Rust and that unsafe code will almost all be gone,
-  so work to accomodate of unsafe code is almost certainly counter productive.
 - Before proposing code that depends on safety or compatibility assumptions,
   identify those assumptions and establish where each one is enforced in the
   actual calling path. Do not treat a documented precondition or a unit test as
