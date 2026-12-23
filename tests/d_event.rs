@@ -82,20 +82,28 @@ fn key_presses_are_delivered_with_key_and_characters() {
 #[serial(event_queue)]
 fn key_releases_are_delivered_with_key() {
     let key = i32::from(b'z');
-    let mut output = CEvent::from(Event::KeyUp {
+    let expected = Event::KeyUp { key };
+    let mut output = CEvent::from(Event::KeyDown {
         key: i32::from(b'a'),
+        localized_key: i32::from(b'b'),
+        typed_char: i32::from(b'C'),
     });
+    let mut delivered = Vec::new();
 
     let run = || unsafe {
         post_key_up_event(key);
-
-        let delivered = D_PopEvent(&mut output);
-        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
-        assert_eq!(output.event_type(), Ok(EventType::KeyUp));
-        assert_eq!(output.try_to_rust(), Ok(Event::KeyUp { key }));
-        assert!(D_PopEvent(&mut output).is_null());
+        process_queued_events(|event| {
+            delivered.push(event);
+            write_c_event(event, &mut output);
+        });
     };
     with_event_queue(run).unwrap();
+
+    assert_eq!(delivered, [expected]);
+    assert_eq!(output.event_type(), Ok(EventType::KeyUp));
+
+    let decoded = unsafe { output.try_to_rust() };
+    assert_eq!(decoded, Ok(expected));
 }
 
 #[test]
