@@ -24,14 +24,6 @@ void D_InitQuitEvent(event_t *event)
     event->type = ev_quit;
 }
 
-void D_PostQuitEvent(void)
-{
-    event_t event;
-
-    D_InitQuitEvent(&event);
-    D_PostEvent(&event);
-}
-
 void D_InitKeyDownEvent(event_t *event, int key, int localized_key, int typed_char)
 {
     event->type = ev_keydown;

@@ -1,5 +1,6 @@
-use dmr::game::d_event::{write_c_event, CEvent, D_PopEvent, EventType};
+use dmr::game::d_event::{write_c_event, CEvent, D_PopEvent, D_PostQuitEvent, EventType};
 use dmr::game::event::Event;
+use serial_test::serial;
 use std::ffi::c_int;
 use std::mem::MaybeUninit;
 
@@ -32,6 +33,7 @@ extern "C" {
 }
 
 #[test]
+#[serial(event_queue)]
 fn key_presses_are_delivered_with_key_and_characters() {
     let key = i32::from(b'y');
     let localized_key = i32::from(b'z');
@@ -185,4 +187,27 @@ fn key_release_is_written_for_c_dispatch() {
     };
 
     assert_eq!(event, Ok(Event::KeyUp { key }));
+}
+
+#[test]
+#[serial(event_queue)]
+fn quit_request_is_delivered() {
+    let mut output = CEvent::from(Event::KeyUp {
+        key: i32::from(b'a'),
+    });
+    let mut expected = output;
+
+    unsafe {
+        init_quit_event(&mut expected);
+        assert_ne!(output.event_type(), expected.event_type());
+
+        D_PostQuitEvent();
+
+        let delivered = D_PopEvent(&mut output);
+        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(output.event_type(), expected.event_type());
+
+        let delivered = D_PopEvent(&mut output);
+        assert!(delivered.is_null());
+    }
 }

@@ -201,6 +201,22 @@ pub extern "C" fn D_PostEvent(ev: *const CEvent) {
     }
 }
 
+/// Posts a quit event.
+///
+/// # Safety
+///
+/// Access to the event queue must not overlap with another queue operation.
+#[no_mangle]
+pub unsafe extern "C" fn D_PostQuitEvent() {
+    let event = Event::Quit;
+    let mut c_event = CEvent::from(event);
+
+    unsafe {
+        write_c_event(event, &mut c_event);
+        D_PostEvent(&c_event);
+    }
+}
+
 /// Copies the next event into caller-provided storage.
 ///
 /// # Safety
@@ -228,9 +244,6 @@ mod tests {
     use std::mem::MaybeUninit;
 
     extern "C" {
-        #[link_name = "D_PostQuitEvent"]
-        fn post_quit_event();
-
         #[link_name = "D_PostJoystickEvent"]
         fn post_joystick_event(
             buttons: std::ffi::c_int,
@@ -348,21 +361,6 @@ mod tests {
         assert_eq!(unsafe { (*event).event_type }, EventType::KeyUp as i32);
         assert_eq!(unsafe { (*event).data1.assume_init() }, next_key);
         assert!(unsafe { D_PopEvent(output.as_mut_ptr()) }.is_null());
-    }
-
-    #[test]
-    #[serial(event_queue)]
-    fn quit_request_is_delivered() {
-        let mut output = MaybeUninit::<CEvent>::uninit();
-
-        unsafe {
-            post_quit_event();
-            let event = D_PopEvent(output.as_mut_ptr());
-
-            assert!(!event.is_null());
-            assert_eq!((*event).event_type, EventType::Quit as i32);
-            assert!(D_PopEvent(output.as_mut_ptr()).is_null());
-        };
     }
 
     #[test]
