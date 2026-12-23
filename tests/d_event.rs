@@ -1,6 +1,6 @@
 use dmr::game::d_event::{
-    process_queued_events, with_event_queue, write_c_event, CEvent, D_PopEvent,
-    D_PostJoystickEvent, D_PostKeyUpEvent, D_PostQuitEvent, EventType,
+    process_queued_events, with_event_queue, write_c_event, CEvent, D_PostJoystickEvent,
+    D_PostKeyUpEvent, D_PostQuitEvent, EventType,
 };
 
 use dmr::game::event::Event;
@@ -360,26 +360,29 @@ fn different_event_types_are_delivered_in_posting_order() {
 #[test]
 #[serial(event_queue)]
 fn all_pending_events_are_delivered_after_a_large_burst() {
-    let run = || {
-        let event_count = 100;
-        let mut output = CEvent::from(Event::KeyUp {
-            key: i32::from(b'a'),
-        });
+    let event_count = 100;
+    let mut output = CEvent::from(Event::KeyUp {
+        key: i32::from(b'a'),
+    });
+    let mut delivered = Vec::new();
+    let mut remaining = Vec::new();
 
+    let run = || unsafe {
         for _ in 0..event_count {
             D_PostQuitEvent();
         }
 
-        unsafe {
-            for _ in 0..event_count {
-                let delivered = D_PopEvent(&mut output);
-                assert_eq!(delivered, std::ptr::addr_of_mut!(output));
-                assert_eq!(output.event_type(), Ok(EventType::Quit));
-            }
-            assert!(D_PopEvent(&mut output).is_null());
-        }
+        process_queued_events(|event| {
+            delivered.push(event);
+            write_c_event(event, &mut output);
+            assert_eq!(output.event_type(), Ok(EventType::Quit));
+        });
+        process_queued_events(|event| remaining.push(event));
     };
     with_event_queue(run).unwrap();
+
+    assert_eq!(delivered, vec![Event::Quit; event_count]);
+    assert!(remaining.is_empty());
 }
 
 #[test]
