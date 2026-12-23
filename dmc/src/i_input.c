@@ -310,12 +310,8 @@ void I_StopTextInput(void)
 
 static void UpdateMouseButtonState(unsigned int button, boolean on)
 {
-    static event_t event;
-
     if (button < SDL_BUTTON_LEFT || button > MAX_MOUSE_BUTTONS)
-    {
         return;
-    }
 
     // Note: button "0" is left, button "1" is right,
     // button "2" is middle for Doom.  This is different
@@ -344,20 +340,11 @@ static void UpdateMouseButtonState(unsigned int button, boolean on)
     // Turn bit representing this button on or off.
 
     if (on)
-    {
         mouse_button_state |= (1 << button);
-    }
     else
-    {
         mouse_button_state &= ~(1 << button);
-    }
 
-    // Post an event with the new button state.
-
-    event.type = ev_mouse;
-    event.data1 = mouse_button_state;
-    event.data2 = event.data3 = 0;
-    D_PostEvent(&event);
+    D_PostMouseEvent(mouse_button_state, 0, 0);
 }
 
 static void MapMouseWheelToButtons(SDL_MouseWheelEvent *wheel)

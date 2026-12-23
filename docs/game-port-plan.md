@@ -101,9 +101,10 @@ For events, the intended separation is:
   These conversions are not used by the active queue.
 - `dmc/src/doom/d_main.c` owns event dispatch. It checks `storedemo`, sends
   events to the menu first, and sends unconsumed events to gameplay.
-- Key-down, joystick and queued quit use variant-specific posting interfaces.
-  Temporary C adapters construct `event_t` values and forward them to the
-  existing ring. Key-up and mouse producers still call `D_PostEvent` directly.
+- Key-down, mouse movement and button changes, joystick, and queued quit use
+  variant-specific posting interfaces. Temporary C adapters construct
+  `event_t` values and forward them to the existing ring. Key-up and mouse-wheel
+  producers still call `D_PostEvent` directly.
 - The key-down integration test in `tests/d_event.rs` depends on initialization
   that it cannot safely verify. Build and test results for this change are
   not yet known.
