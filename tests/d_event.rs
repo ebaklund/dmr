@@ -5,7 +5,6 @@ use dmr::game::d_event::{
 use dmr::game::event::Event;
 use serial_test::serial;
 use std::ffi::c_int;
-use std::mem::MaybeUninit;
 
 extern "C" {
     #[link_name = "D_PostKeyDownEvent"]
@@ -41,26 +40,27 @@ fn key_presses_are_delivered_with_key_and_characters() {
     let key = i32::from(b'y');
     let localized_key = i32::from(b'z');
     let typed_char = i32::from(b'Z');
-    let mut output = MaybeUninit::<CEvent>::uninit();
+    let mut output = CEvent::from(Event::KeyDown {
+        key: i32::from(b'a'),
+        localized_key: i32::from(b'b'),
+        typed_char: i32::from(b'C'),
+    });
 
     unsafe {
         post_key_down_event(key, localized_key, typed_char);
 
-        let event = D_PopEvent(output.as_mut_ptr());
-        assert_eq!(event, output.as_mut_ptr());
-
-        let event = output.assume_init();
-        assert_eq!(event.event_type(), Ok(EventType::KeyDown));
-
+        let delivered = D_PopEvent(&mut output);
+        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        assert_eq!(output.event_type(), Ok(EventType::KeyDown));
         assert_eq!(
-            event.try_to_rust(),
+            output.try_to_rust(),
             Ok(Event::KeyDown {
                 key,
                 localized_key,
                 typed_char,
             })
         );
-        assert!(D_PopEvent(output.as_mut_ptr()).is_null());
+        assert!(D_PopEvent(&mut output).is_null());
     }
 }
 
