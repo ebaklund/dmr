@@ -240,22 +240,19 @@ fn quit_request_is_delivered() {
     let mut output = CEvent::from(Event::KeyUp {
         key: i32::from(b'a'),
     });
-    let mut expected = output;
+    let mut delivered = Vec::new();
 
     let run = || unsafe {
-        init_quit_event(&mut expected);
-        assert_ne!(output.event_type(), expected.event_type());
-
         D_PostQuitEvent();
-
-        let delivered = D_PopEvent(&mut output);
-        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
-        assert_eq!(output.event_type(), expected.event_type());
-
-        let delivered = D_PopEvent(&mut output);
-        assert!(delivered.is_null());
+        process_queued_events(|event| {
+            delivered.push(event);
+            write_c_event(event, &mut output);
+        });
     };
     with_event_queue(run).unwrap();
+
+    assert_eq!(delivered, [Event::Quit]);
+    assert_eq!(output.event_type(), Ok(EventType::Quit));
 }
 
 #[test]
