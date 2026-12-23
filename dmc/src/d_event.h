@@ -132,10 +132,12 @@ typedef enum
 // Called by IO functions when input is detected.
 void D_PostEvent (event_t *ev);
 void D_PostJoystickEvent(int buttons, int x, int y, int strafe, int look);
-void D_PostQuitEvent(void);
 void D_PostKeyDownEvent(int key, int localized_key, int typed_char);
 void D_PostKeyUpEvent(int key);
 void D_PostMouseEvent(int buttons, int x, int y);
+
+void D_InitQuitEvent(event_t *event);
+void D_PostQuitEvent(void);
 
 // Read an event into caller-provided storage; return NULL if the queue is empty.
 event_t *D_PopEvent(event_t *event);

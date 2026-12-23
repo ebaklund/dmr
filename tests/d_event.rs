@@ -6,6 +6,9 @@ use std::mem::MaybeUninit;
 extern "C" {
     #[link_name = "D_PostKeyDownEvent"]
     fn post_key_down_event(key: c_int, localized_key: c_int, typed_char: c_int);
+
+    #[link_name = "D_InitQuitEvent"]
+    fn init_quit_event(event: *mut CEvent);
 }
 
 #[test]
@@ -34,4 +37,15 @@ fn key_presses_are_delivered_with_key_and_characters() {
         );
         assert!(D_PopEvent(output.as_mut_ptr()).is_null());
     }
+}
+
+#[test]
+fn quit_events_have_the_quit_type() {
+    let mut event = CEvent::from(Event::KeyUp {
+        key: i32::from(b'a'),
+    });
+
+    unsafe { init_quit_event(&mut event) };
+
+    assert_eq!(event.event_type(), Ok(EventType::Quit));
 }

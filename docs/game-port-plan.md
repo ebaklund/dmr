@@ -104,6 +104,8 @@ For events, the intended separation is:
 - Input producers use variant-specific, by-value posting interfaces.
   Temporary C adapters construct `event_t` values and forward them to the
   existing ring.
+- `D_InitQuitEvent` initializes a C quit event and is used by
+  `D_PostQuitEvent`.
 - The key-down integration test in `tests/d_event.rs` depends on initialization
   that it cannot safely verify. Build and test results for this change are
   not yet known.
@@ -112,9 +114,9 @@ For events, the intended separation is:
 
 
 **Before connecting `VecDeque<Event>` to the live path:**
-
-- Migrate C producers to variant-specific, by-value posting calls. Design the
-  C output boundary so reconstructed events supply the fields responders read.
+- Prepare C output initializers so Rust can reconstruct caller-owned events
+  using C's event tags. `D_InitQuitEvent` is used by the quit adapter; the
+  other event variants remain.
 - Account for unknown types while the raw posting interface remains. Current
   game producers post only known kinds.
 - Integrate the growing `VecDeque<Event>` without reproducing the ring's

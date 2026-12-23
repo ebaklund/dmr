@@ -106,6 +106,8 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - Input producers use variant-specific, by-value adapters in
   `dmc/src/d_event.c`. These construct C events and forward them to
   `D_PostEvent` in `src/game/d_event.rs`.
+- `D_InitQuitEvent` initializes a quit event using C's `ev_quit` tag.
+  `D_PostQuitEvent` uses it before posting to the ring.
 - The posting functions and `D_PopEvent` are declared in `dmc/src/d_event.h`;
   `D_PopEvent` is implemented in `src/game/d_event.rs`.
 - The running queue is a 64-slot ring in `d_event.rs`. Starting empty, 64
