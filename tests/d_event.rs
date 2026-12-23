@@ -315,13 +315,20 @@ fn mouse_input_is_delivered_with_buttons_and_movement() {
             y: -y,
         });
 
-        post_mouse_event(buttons, x, y);
+        init_quit_event(&mut output);
+        let expected = Event::Mouse { buttons, x, y };
+        let mut delivered = Vec::new();
 
-        let delivered = D_PopEvent(&mut output);
-        assert_eq!(delivered, std::ptr::addr_of_mut!(output));
+        post_mouse_event(buttons, x, y);
+        process_queued_events(|event| {
+            delivered.push(event);
+            write_c_event(event, &mut output);
+        });
+
+        assert_eq!(delivered, [expected]);
         assert_eq!(output.event_type(), Ok(EventType::Mouse));
-        assert_eq!(output.try_to_rust(), Ok(Event::Mouse { buttons, x, y }));
-        assert!(D_PopEvent(&mut output).is_null());
+        let decoded = output.try_to_rust();
+        assert_eq!(decoded, Ok(expected));
     };
     with_event_queue(run).unwrap();
 }
