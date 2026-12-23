@@ -109,6 +109,13 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   `i_input.c`, `i_joystick.c`, and `doom/d_main.c`).
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This does not enforce exclusive access through the public API.
+- `D_DoomLoop` calls `TryRunTics` before `D_StartGameLoop`; event transport
+  initialization must therefore precede that first `TryRunTics`.
+- `DGame::main` is a public safe Rust entry point with no exclusive-entry
+  guard. The sequential path within one game invocation does not establish
+  exclusivity across multiple invocations.
+- `I_Quit` and `I_Error` call C `exit`; normal Rust stack destruction cannot
+  be assumed on those paths.
 - All five posting facades are in `src/game/d_event.rs`. They forward C-shaped
   events to `D_PostEvent`; their C output initializers remain in
   `dmc/src/d_event.c`.
@@ -120,8 +127,8 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   unconsumed posts make head equal tail, so the queue appears empty.
   `D_PopEvent` copies an event into caller-provided storage.
 - `EventQueue` in `src/game/event.rs` is a `VecDeque<Event>`, separate from
-  the running queue. Compare it with `std::sync::mpsc` before selecting the
-  live transport. The replacement must not reproduce the ring's overflow loss.
+  the running queue. It is the starting candidate for the live FIFO. The
+  replacement must not reproduce the ring's overflow loss.
 - C's `event_t` contains an `int` type field and five `int` payload fields.
   The FFI `CEvent` uses `c_int` and five `MaybeUninit<c_int>` payload fields.
   Some C initializers leave payload fields uninitialized; the ring copies the

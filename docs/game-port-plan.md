@@ -107,10 +107,12 @@ For events, the intended separation is:
 
 **Outstanding:**
 
-- Compare `VecDeque<Event>` and `std::sync::mpsc` for the live transport,
-  including ownership and access through the temporary C facade. The traced
-  game path is sequential; concurrent access is not established as a game
+- Start with the existing `VecDeque<Event>` as the candidate for the live
+  transport. No concurrent queue access has been established as a game
   requirement.
+- Determine how the live queue can be owned and accessed safely through the
+  C facade. Reconsider channels, synchronization, or other alternatives only
+  for a concrete requirement the candidate does not satisfy.
 - Replace the ring without reproducing its overflow loss. Preserve event order
   and keep dispatch separate from transport.
 - Avoid decoding partially initialized C payloads or assuming independently
