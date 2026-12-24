@@ -185,8 +185,12 @@ return `boolean`, whose definition in `dmc/src/doomtype.h` is conditional.
 - `tests/m_responder.rs` calls the menu responder directly. Its menu-back test
   leaves the menu open; the key-release test returns before examining menu state.
   `M_ClearMenus` is file-local and cannot be called directly by the Rust test.
-- `tests/g_responder.rs` calls the gameplay responder directly for key-release
-  and mouse-input cases, using the test process's initial C state.
+- `G_Responder` handles mouse input in C but calls
+  `G_ScaleMouseMotion` in `src/game/mouse.rs` for each axis. C retains the
+  sensitivity and resulting motion state.
+- `tests/mouse_motion.rs` tests the Rust scaling function.
+  `tests/g_responder.rs` calls the C gameplay responder directly for key-release
+  and mouse-input cases, using the test process's initial C game state.
 - `tests/dispatch.rs` tests ordering and consumption with callbacks. Its
   integration test exercises the `storedemo` gate through the real queue-to-menu
   path; it does not exercise `G_Responder` through production dispatch.

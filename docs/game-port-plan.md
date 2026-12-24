@@ -103,6 +103,8 @@ For events, the intended separation is:
 - Rust drains the queue using C output initializers, then
   `src/game/dispatch.rs` applies menu-first responder ordering. Both responders
   remain in C.
+- `G_Responder` delegates mouse-motion scaling to `src/game/mouse.rs`;
+  mouse state and the rest of the responder remain in C.
 - The old `D_ProcessQueuedEvents` C-ABI entry point has been removed.
 - Integration tests cover the posting facades, FIFO, a large burst,
   second-session rejection, and posting during queue processing.
@@ -115,8 +117,10 @@ For events, the intended separation is:
 
 **Outstanding:**
 
-- Verify the queue and dispatch changes with `cargo test --test dispatch`,
-  `cargo test --test d_event`, a build, and an appropriate game run.
+- Verify the queue, dispatch, and mouse-scaling changes with
+  `cargo test --test dispatch`, `cargo test --test d_event`,
+  `cargo test --test mouse_motion`, `cargo test --test g_responder`,
+  a build, and an appropriate game run.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming

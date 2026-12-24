@@ -73,6 +73,8 @@
 
 #define SAVEGAMESIZE 0x2c000
 
+extern int G_ScaleMouseMotion(int motion, int sensitivity);
+
 void G_ReadDemoTiccmd(ticcmd_t* cmd);
 void G_WriteDemoTiccmd(ticcmd_t* cmd);
 void G_PlayerReborn(int player);
@@ -939,20 +941,10 @@ int G_Responder(event_t* ev)
 
     case ev_mouse:
       SetMouseButtons(ev->data1);
-      if (mouseSensitivity)
-        mousex = ev->data2 * (mouseSensitivity + 5) / 10;
-      else
-        mousex = 0;  // [crispy] disable entirely
-      if (mouseSensitivity_x2)
-        mousex2 = ev->data2 * (mouseSensitivity_x2 + 5) /
-                  10;  // [crispy] separate sensitivity for strafe
-      else
-        mousex2 = 0;  // [crispy] disable entirely
-      if (mouseSensitivity_y)
-        mousey = ev->data3 * (mouseSensitivity_y + 5) /
-                 10;  // [crispy] separate sensitivity for y-axis
-      else
-        mousey = 0;  // [crispy] disable entirely
+      mousex = G_ScaleMouseMotion(ev->data2, mouseSensitivity);
+      mousex2 = G_ScaleMouseMotion(ev->data2, mouseSensitivity_x2);
+      mousey = G_ScaleMouseMotion(ev->data3, mouseSensitivity_y);
+
       return true;   // eat events
 
     case ev_joystick:
