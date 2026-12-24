@@ -140,26 +140,7 @@ static int TranslateKey(SDL_Keysym *sym)
 // Get the localized version of the key press. This takes into account the
 // keyboard layout, but does not apply any changes due to modifiers, (eg.
 // shift-, alt-, etc.)
-static int GetLocalizedKey(SDL_Keysym *sym)
-{
-    // When using Vanilla mapping, we just base everything off the scancode
-    // and always pretend the user is using a US layout keyboard.
-    if (vanilla_keyboard_mapping)
-    {
-        return TranslateKey(sym);
-    }
-    else
-    {
-        int result = sym->sym;
-
-        if (result < 0 || result >= 128)
-        {
-            result = 0;
-        }
-
-        return result;
-    }
-}
+extern int I_LocalizedKey(int key, int layout_key, int vanilla_mapping);
 
 // Get the equivalent ASCII (Unicode?) character for a keypress.
 static int GetTypedChar(SDL_Keysym *sym)
@@ -254,7 +235,7 @@ void I_HandleKeyboardEvent(SDL_Event *sdlevent)
     {
         case SDL_KEYDOWN:
             event.data1 = TranslateKey(&sdlevent->key.keysym);
-            event.data2 = GetLocalizedKey(&sdlevent->key.keysym);
+            event.data2 = I_LocalizedKey(event.data1, sdlevent->key.keysym.sym, vanilla_keyboard_mapping);
             event.data3 = GetTypedChar(&sdlevent->key.keysym);
 
             if (event.data1 != 0)

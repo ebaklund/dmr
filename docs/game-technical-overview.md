@@ -108,6 +108,14 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   keyboard, mouse, joystick, and quit producers run during `I_StartTic`;
   dispatch pops events afterward (`dmc/src/d_loop.c`, `i_video.c`,
   `i_input.c`, `i_joystick.c`, and `doom/d_main.c`).
+- For key-down events, C `I_HandleKeyboardEvent` obtains `data1` from
+  `TranslateKey`, `data2` from Rust's `I_LocalizedKey`, and `data3` from C
+  `GetTypedChar`. It posts the event only when `data1` is nonzero. In vanilla
+  mapping, `I_LocalizedKey` returns the translated key; otherwise it returns
+  the layout key if it is ASCII, or NUL if it is not. Key-up uses the
+  translated key and is likewise posted only when it is nonzero.
+- `tests/keyboard_mapping.rs` tests localized-key selection and the C facade;
+  it does not exercise the complete SDL-to-queue path.
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This observation does not enforce which thread may call the facades.
 - `DGame::main` activates an event queue before calling C `D_DoomMain`.

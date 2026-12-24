@@ -105,6 +105,9 @@ For events, the intended separation is:
   remain in C.
 - `G_Responder` delegates mouse-motion scaling to `src/game/mouse.rs`;
   mouse state and the rest of the responder remain in C.
+- C `I_HandleKeyboardEvent` delegates localized-key selection to
+  `src/game/keyboard.rs`; `tests/keyboard_mapping.rs` contains focused tests
+  for the Rust function and its C facade.
 - The old `D_ProcessQueuedEvents` C-ABI entry point has been removed.
 - Integration tests cover the posting facades, FIFO, a large burst,
   second-session rejection, and posting during queue processing.
@@ -117,10 +120,12 @@ For events, the intended separation is:
 
 **Outstanding:**
 
-- Verify the queue, dispatch, and mouse-scaling changes with
+- Verify the queue, dispatch, mouse-scaling, and keyboard-mapping changes with
   `cargo test --test dispatch`, `cargo test --test d_event`,
   `cargo test --test mouse_motion`, `cargo test --test g_responder`,
-  a build, and an appropriate game run.
+  `cargo test --test keyboard_mapping`, a build, and an appropriate game run.
+  The reported `i32::from('\0')` compile error was corrected in the source;
+  subsequent build and test results have not been reported.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
@@ -136,6 +141,12 @@ for the source observations behind these checks.
 
 These are source-observed issues or risks, not completed work packages:
 
+- **OPL song stop:** `AdvanceTime` in `dmc/opl/opl_sdl.c` removes a callback
+  from the queue before acquiring the callback mutex. Meanwhile,
+  `I_OPL_StopSong` can acquire that mutex, clear the remaining queue, and free
+  the callback's track data. The already-popped callback can then run with a
+  freed track pointer. This is a source-observed possible use-after-free during
+  song changes; it has not been reproduced by a test.
 - **OPL shutdown:** The queue destruction boundary now passes `void *` by
   value, and the OPL-owned-audio shutdown branch resets `callback_queue` to
   `NULL` after destroying it. `tests/opl_shudown.rs` contains queue and
