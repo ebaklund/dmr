@@ -105,8 +105,8 @@ static int GetAdjustedTime(void)
     return (time_ms * TICRATE) / 1000;
 }
 
-extern void D_ProcessEvents (void); // d_main.c
-extern void M_Ticker (void); // m_menu.c
+extern void D_ProcessEvents (void);
+extern void M_Ticker (void);
 void G_BuildTiccmd (ticcmd_t* cmd, int maketic);
 
 static boolean BuildNewTic(void)
@@ -426,4 +426,3 @@ boolean D_NonVanillaPlayback(boolean conditional, int lumpnum,
 
     return true;
 }
-

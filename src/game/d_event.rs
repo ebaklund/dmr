@@ -33,6 +33,9 @@ extern "C" {
 
     #[link_name = "G_Responder"]
     fn game_respond(event: *mut CEvent) -> c_int;
+
+    #[link_name = "D_IsStoringDemo"]
+    fn is_storing_demo() -> c_int;
 }
 
 #[repr(C)]
@@ -281,8 +284,7 @@ pub fn process_queued_events(mut dispatch: impl FnMut(Event)) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn D_ProcessQueuedEvents() {
+fn dispatch_queued_events() {
     let mut output = MaybeUninit::<CEvent>::uninit();
     let dispatch = |event| unsafe {
         write_c_event(event, output.as_mut_ptr());
@@ -296,6 +298,15 @@ pub extern "C" fn D_ProcessQueuedEvents() {
     };
 
     process_queued_events(dispatch);
+}
+
+#[no_mangle]
+pub extern "C" fn D_ProcessEvents() {
+    if unsafe { is_storing_demo() != c_int::from(false) } {
+        return;
+    }
+
+    dispatch_queued_events();
 }
 
 #[cfg(test)]

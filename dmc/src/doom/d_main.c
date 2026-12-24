@@ -104,19 +104,9 @@ int show_diskicon = 1;
 
 char* nervewadfile = NULL;
 
-extern void D_ProcessQueuedEvents(void);
-
-//
-// D_ProcessEvents
-// Send pending events down the responder chain.
-//
-void D_ProcessEvents(void)
+int D_IsStoringDemo(void)
 {
-  // IF STORE DEMO, DO NOT ACCEPT INPUT
-  if (storedemo)
-    return;
-
-  D_ProcessQueuedEvents();
+  return storedemo != false;
 }
 
 //

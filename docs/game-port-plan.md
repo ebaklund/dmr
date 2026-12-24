@@ -97,26 +97,33 @@ For events, the intended separation is:
   `D_PopEvent` are gone.
 - `DGame::main` activates the queue before entering C. An atomic guard rejects
   a second active session; facade calls without a queue on their thread abort.
-- C `D_ProcessEvents` retains the `storedemo` check. Rust drains the queue
-  and owns menu-first responder ordering; the responders remain in C.
-- Integration tests cover the facades, FIFO, a large burst, second-session
-  rejection, and posting during queue processing.
-- `tests/dispatch.rs` tests ordering and consumption with callbacks and
-  exercises the real queue-to-menu path. It does not test the `storedemo` gate
-  or real gameplay callback wiring.
+- C `BuildNewTic` calls Rust's `D_ProcessEvents` entry point. Rust checks the
+  C `D_IsStoringDemo()` getter before draining; the C-owned `storedemo` state
+  remains in `dmc/src/doom/d_main.c`.
+- Rust drains the queue using C output initializers, then
+  `src/game/dispatch.rs` applies menu-first responder ordering. Both responders
+  remain in C.
+- The old `D_ProcessQueuedEvents` C-ABI entry point has been removed.
+- Integration tests cover the posting facades, FIFO, a large burst,
+  second-session rejection, and posting during queue processing.
+- `tests/dispatch.rs` tests responder ordering and consumption with callbacks
+  and contains an integration test for `storedemo` deferral through the
+  queue-to-menu path. It does not exercise `G_Responder` through production
+  dispatch.
 - `M_Responder` and `G_Responder` return C `int`. Their direct-call tests are
   in `tests/m_responder.rs` and `tests/g_responder.rs`.
 
 **Outstanding:**
 
-- Verify the queue and dispatch cutovers with focused tests, a build, and an
-  appropriate game run.
+- Verify the queue and dispatch changes with `cargo test --test dispatch`,
+  `cargo test --test d_event`, a build, and an appropriate game run.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
   independently declared C and Rust event tags agree.
-- Migrate the remaining C dispatch gate and responders, preserving
-  `storedemo` and responder behavior.
+- Migrate the remaining C responders while preserving menu-first consumption
+  and the C-owned `storedemo` behavior. Investigate any external `storedemo`
+  writer before migrating ownership of that state.
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.

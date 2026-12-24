@@ -115,20 +115,24 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - `with_event_queue` in `src/game/d_event.rs` owns a thread-local
   `VecDeque<Event>` for the session. An atomic guard permits only one active
   session across threads; another session attempt returns an error.
-- The five C posting facades push typed events into that queue.
+- The five C posting facades push typed events into the Rust queue.
   `process_queued_events` pops one event at a time and releases the queue borrow
-  before invoking its callback. `D_ProcessQueuedEvents` writes each event with
-  its C initializer and passes the same storage to the responders.
-- A posting call or `D_ProcessQueuedEvents` without an active queue on its
-  thread panics inside an `extern "C"` function and aborts the process. The
-  traced game path calls these functions within the session; direct public
-  calls can occur outside it.
+  before invoking its callback.
+- C `BuildNewTic` calls Rust's `D_ProcessEvents` entry point. It checks the
+  C `D_IsStoringDemo()` getter and leaves events queued when `storedemo` is
+  true; otherwise it drains and dispatches them. The old
+  `D_ProcessQueuedEvents` C-ABI entry point has been removed.
+- `D_IsStoringDemo()` returns `int` from the C-owned `storedemo` state. No
+  in-repository writer to `storedemo` was found; external writers are not ruled
+  out.
+- A posting call, or `D_ProcessEvents` when `storedemo` is false, without an
+  active queue on its thread panics inside an `extern "C"` function and aborts
+  the process. The traced game path calls these functions within the session;
+  direct calls can occur outside it.
 - `I_Quit` and `I_Error` call C `exit`; normal Rust stack destruction cannot
   be assumed on those paths.
 - The former 64-slot ring and raw `D_PostEvent` interface have been removed.
   The deque does not have the ring's fixed-capacity overflow loss.
-- `D_ProcessEvents` leaves events queued when `storedemo` is true. Otherwise,
-  it offers each event to the menu first, then to gameplay if unconsumed.
 - C's `event_t` contains an `int` type and five `int` payload fields.
   `CEvent` represents the payload fields with `MaybeUninit<c_int>`.
   `try_to_rust` requires the fields used by the event type to be initialized
@@ -150,9 +154,10 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   and events posted during queue processing. The processing test does not
   exercise the C dispatch callback or responder policy. Tests that decode
   output cannot safely detect every uninitialized-field regression.
-- `tests/dispatch.rs` tests responder ordering and consumption with callbacks,
-  and exercises the real queue-to-menu path. It does not test the `storedemo`
-  gate or the real gameplay callback wiring.
+- `tests/dispatch.rs` tests Rust callback ordering and consumption, and contains
+  an integration test for `storedemo` deferral through the queue-to-menu path.
+  That integration test does not exercise `G_Responder` through production
+  dispatch.
 - `joystick_event_preserves_buttons_and_axes` tests the C initializer without
   hardware, using button masks derived from the C control bindings.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
@@ -168,20 +173,23 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 
 ### Responder chain
 
-When `storedemo` is false, `D_ProcessEvents` calls Rust
-`D_ProcessQueuedEvents`. For each event, `dispatch_event` in
-`src/game/dispatch.rs` calls:
+After the `storedemo` gate described above, Rust drains the queue. For each
+event, `dispatch_event` in `src/game/dispatch.rs` calls:
 
 1. `M_Responder(ev)`. If it returns nonzero, the event is consumed.
 2. `G_Responder(ev)`, only if the menu responder did not consume the event.
 
-- `M_Responder` and `G_Responder` return C `int`. Other C responders may still
+`M_Responder` and `G_Responder` return C `int`. Other C responders may still
 return `boolean`, whose definition in `dmc/src/doomtype.h` is conditional.
+
 - `tests/m_responder.rs` calls the menu responder directly. Its menu-back test
-leaves the menu open; the key-release test returns before examining menu state.
-`M_ClearMenus` is file-local and cannot be called directly by the Rust test.
+  leaves the menu open; the key-release test returns before examining menu state.
+  `M_ClearMenus` is file-local and cannot be called directly by the Rust test.
 - `tests/g_responder.rs` calls the gameplay responder directly for key-release
-and mouse-input cases, using the test process's initial C state.
+  and mouse-input cases, using the test process's initial C state.
+- `tests/dispatch.rs` tests ordering and consumption with callbacks. Its
+  integration test exercises the `storedemo` gate through the real queue-to-menu
+  path; it does not exercise `G_Responder` through production dispatch.
 - Within `G_Responder`, spy-mode and demo/title handling can return before the
 state-specific responders. Otherwise, in `GS_LEVEL`, it tries the HUD/chat,
 status-bar, and automap responders before general gameplay handling. In
