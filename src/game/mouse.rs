@@ -36,3 +36,23 @@ pub extern "C" fn I_PostMouseWheelEvents(
     crate::game::d_event::D_PostMouseEvent(released as c_int, 0, 0);
     released
 }
+
+pub fn update_mouse_button_state(buttons: u32, button: u32, pressed: bool) -> Option<u32> {
+    let mask = 1_u32.checked_shl(button)?;
+    Some(if pressed {
+        buttons | mask
+    } else {
+        buttons & !mask
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn I_PostMouseButtonEvent(buttons: c_uint, button: c_uint, on: c_int) -> c_uint {
+    match update_mouse_button_state(buttons, button, on != c_int::from(false)) {
+        Some(buttons) => {
+            crate::game::d_event::D_PostMouseEvent(buttons as c_int, 0, 0);
+            buttons
+        }
+        None => buttons,
+    }
+}

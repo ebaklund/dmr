@@ -258,14 +258,7 @@ static void UpdateMouseButtonState(unsigned int button, boolean on)
             break;
     }
 
-    // Turn bit representing this button on or off.
-
-    if (on)
-        mouse_button_state |= (1 << button);
-    else
-        mouse_button_state &= ~(1 << button);
-
-    D_PostMouseEvent(mouse_button_state, 0, 0);
+    mouse_button_state = I_PostMouseButtonEvent(mouse_button_state, button, on);
 }
 
 void I_HandleMouseEvent(SDL_Event *sdlevent)

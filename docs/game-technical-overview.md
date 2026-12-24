@@ -129,6 +129,14 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - `tests/mouse_wheel.rs` tests the Rust facade and queue, including both
   directions, zero movement, and an already-set wheel bit. It does not exercise
   the C SDL caller.
+- For mouse-button presses and releases, C validates the SDL button number and
+  translates it to a Doom button index. Rust's `I_PostMouseButtonEvent` updates
+  the mask and posts a mouse event; C retains the returned mask. An index outside
+  the width of the mask leaves it unchanged and posts no event.
+- `tests/mouse_button.rs` exercises presses, repeated presses, releases, and
+  preservation of another button through the Rust facade and queue. It also
+  tests rejection of an out-of-range index by the state-update function; it does
+  not exercise C's SDL validation or translation.
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This observation does not enforce which thread may call the facades.
 - `DGame::main` activates an event queue before calling C `D_DoomMain`.

@@ -34,6 +34,8 @@ unsigned int I_PostMouseWheelEvents(
     unsigned int buttons, int wheel_y, unsigned int up_mask, unsigned int down_mask)
 ;
 
+unsigned int I_PostMouseButtonEvent(unsigned int buttons, unsigned int button, int on);
+
 extern float mouse_acceleration;
 extern int mouse_threshold;
 extern float mouse_acceleration_y; // [crispy]

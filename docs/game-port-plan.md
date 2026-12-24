@@ -109,6 +109,9 @@ For events, the intended separation is:
   `src/game/mouse.rs` and retains the resulting button state. The former C
   `MapMouseWheelToButtons` function has been removed. `tests/mouse_wheel.rs`
   exercises the Rust facade and queue.
+- C validates and translates SDL mouse-button numbers, then delegates the
+  button-state update and event posting to `src/game/mouse.rs`. C retains the
+  resulting mask. `tests/mouse_button.rs` exercises the Rust facade and queue.
 - C `I_HandleKeyboardEvent` delegates localized-key selection to
   `src/game/keyboard.rs`. C `GetTypedChar` delegates vanilla shifted-key
   mapping there as well; the former C shift table has been removed.
@@ -129,10 +132,10 @@ For events, the intended separation is:
 - Verify the queue, dispatch, mouse, and keyboard changes with
   `cargo test --test dispatch`, `cargo test --test d_event`,
   `cargo test --test mouse_motion`, `cargo test --test mouse_wheel`,
-  `cargo test --test g_responder`, `cargo test --test keyboard_mapping`,
-  a build, and an appropriate game run. The last reported build failed
-  because `I_LocalizedKey` was undeclared in C. Its declaration is now
-  present; subsequent results have not been reported.
+  `cargo test --test mouse_button`, `cargo test --test g_responder`,
+  `cargo test --test keyboard_mapping`, a build, and an appropriate game run.
+  The last reported build failed because `I_LocalizedKey` was undeclared in C.
+  Its declaration is now present; subsequent results have not been reported.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
