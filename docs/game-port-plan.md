@@ -136,11 +136,15 @@ for the source observations behind these checks.
 
 These are source-observed issues or risks, not completed work packages:
 
-- **OPL queue destruction:** `dmc/opl/opl_queue.h` declares
-  `OPL_Queue_Destroy(void **)`, and `dmc/opl/opl_sdl.c` passes the address of
-  the queue pointer. `src/sound/opl_queue.rs` treats the argument as the
-  allocation itself. This risks an invalid free on shutdown. Investigate and
-  resolve this separately before relying on that shutdown path.
+- **OPL shutdown:** The queue destruction boundary now passes `void *` by
+  value, and the OPL-owned-audio shutdown branch resets `callback_queue` to
+  `NULL` after destroying it. `tests/opl_shudown.rs` contains queue and
+  OPL-owned-audio shutdown tests; their results are not yet known. Run the
+  normal test command and verify the shutdown path before relying on it.
+  When SDL_mixer was already open, shutdown does not destroy the queue.
+  Also investigate callback lifetime: initialization registers a post-mix
+  callback, while shutdown calls `Mix_HookMusic(NULL, NULL)` and destroys
+  the callback mutexes.
 - **Bounding-box boundary:** `src/basics/m_bbox.rs` interprets C storage as
   `BBox`, but `BBox` in `src/basics/bbox.rs` has no explicit C representation.
   Check the C layout and initialization path before relying on this boundary.

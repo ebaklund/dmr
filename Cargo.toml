@@ -15,6 +15,7 @@ num-traits = "0.2.17"
 
 [dev-dependencies]
 serial_test = { version = "4.0.1", default-features = false }
+sdl2-sys = "0.39.0"
 
 [build-dependencies]
 cc = "1.0.78"

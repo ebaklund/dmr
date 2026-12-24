@@ -118,6 +118,11 @@ When the user arsk for a work package, the following rules must be followed.
 ## Testing
 - Test code shold not be in the same file as the production code.
   Organize all  tests under a "tests" folder. 
+- Tests must establish their own runtime preconditions and run with the normal
+  test command. Do not require users to set environment variables, pass setup
+  flags, or enable ignored tests. Isolate setup so it cannot interfere with
+  other tests. Choose the simplest safe approach; if a test cannot establish
+  its own preconditions, explain the blocker rather than silently skipping it.
 - Design tests in dependency order: construction or initialization first,
   then reset, then operations that depend on the initialized state. Use the
   public constructor when it should establish the required state.

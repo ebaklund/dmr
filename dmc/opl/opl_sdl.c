@@ -230,7 +230,8 @@ void OPL_SDL_Shutdown(void)
     {
         Mix_CloseAudio();
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
-        OPL_Queue_Destroy(&callback_queue);
+        OPL_Queue_Destroy(callback_queue);
+        callback_queue = NULL;
         free(mix_buffer);
         sdl_was_initialized = 0;
     }
@@ -295,7 +296,7 @@ int OPL_SDL_Init(unsigned int port_base)
 
         SDL_PauseAudio(0);
 
-        // When this module shuts down, it has the responsibility to 
+        // When this module shuts down, it has the responsibility to
         // shut down SDL.
 
         sdl_was_initialized = 1;
@@ -321,7 +322,7 @@ int OPL_SDL_Init(unsigned int port_base)
 
     if (mixing_format != AUDIO_S16SYS || mixing_channels != 2)
     {
-        fprintf(stderr, 
+        fprintf(stderr,
                 "OPL_SDL only supports native signed 16-bit LSB, "
                 "stereo format!\n");
 
