@@ -97,25 +97,26 @@ For events, the intended separation is:
   `D_PopEvent` are gone.
 - `DGame::main` activates the queue before entering C. An atomic guard rejects
   a second active session; facade calls without a queue on their thread abort.
-- C `D_ProcessEvents` retains the `storedemo` check. Rust drains the queue;
-  C `D_DispatchEvent` retains menu-first responder ordering.
+- C `D_ProcessEvents` retains the `storedemo` check. Rust drains the queue
+  and owns menu-first responder ordering; the responders remain in C.
 - Integration tests cover the facades, FIFO, a large burst, second-session
-  rejection, and posting during queue processing. The processing test does not
-  exercise the C callback or responder policy.
-- `M_Responder` now returns C `int`. `tests/m_responder.rs` calls it directly
-  for key-release and menu-back cases; it does not test dispatcher ordering.
+  rejection, and posting during queue processing.
+- `tests/dispatch.rs` tests ordering and consumption with callbacks and
+  exercises the real queue-to-menu path. It does not test the `storedemo` gate
+  or real gameplay callback wiring.
+- `M_Responder` and `G_Responder` return C `int`. Their direct-call tests are
+  in `tests/m_responder.rs` and `tests/g_responder.rs`.
 
 **Outstanding:**
 
-- Verify the cutover with focused tests, a build, and an appropriate game run.
-- Run `cargo test --test m_responder` and `cargo build` to verify the menu
-  responder change and its tests.
+- Verify the queue and dispatch cutovers with focused tests, a build, and an
+  appropriate game run.
 - Assess the abort behavior of facade calls outside the active queue thread.
-- Preserve the C initializer contracts while C dispatch remains, especially
+- Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
   independently declared C and Rust event tags agree.
-- Finish migrating dispatch, preserving responder order and `storedemo`.
-  Establish the `G_Responder` return ABI before calling it directly from Rust.
+- Migrate the remaining C dispatch gate and responders, preserving
+  `storedemo` and responder behavior.
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.

@@ -118,7 +118,7 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - The five C posting facades push typed events into that queue.
   `process_queued_events` pops one event at a time and releases the queue borrow
   before invoking its callback. `D_ProcessQueuedEvents` writes each event with
-  its C initializer and calls `D_DispatchEvent`.
+  its C initializer and passes the same storage to the responders.
 - A posting call or `D_ProcessQueuedEvents` without an active queue on its
   thread panics inside an `extern "C"` function and aborts the process. The
   traced game path calls these functions within the session; direct public
@@ -150,6 +150,9 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   and events posted during queue processing. The processing test does not
   exercise the C dispatch callback or responder policy. Tests that decode
   output cannot safely detect every uninitialized-field regression.
+- `tests/dispatch.rs` tests responder ordering and consumption with callbacks,
+  and exercises the real queue-to-menu path. It does not test the `storedemo`
+  gate or the real gameplay callback wiring.
 - `joystick_event_preserves_buttons_and_axes` tests the C initializer without
   hardware, using button masks derived from the C control bindings.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
@@ -166,21 +169,20 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 ### Responder chain
 
 When `storedemo` is false, `D_ProcessEvents` calls Rust
-`D_ProcessQueuedEvents`. For each event, Rust calls `D_DispatchEvent` in
-`dmc/src/doom/d_main.c`, which tries:
+`D_ProcessQueuedEvents`. For each event, `dispatch_event` in
+`src/game/dispatch.rs` calls:
 
-1. `M_Responder(ev)`. If it returns true, the event is consumed.
+1. `M_Responder(ev)`. If it returns nonzero, the event is consumed.
 2. `G_Responder(ev)`, only if the menu responder did not consume the event.
 
-`M_Responder` returns C `int`. `G_Responder` returns `boolean`, whose
-definition in `dmc/src/doomtype.h` is conditional; establish its actual ABI
-before declaring a direct Rust call.
-
-`tests/m_responder.rs` calls the menu responder directly. Its menu-back test
+- `M_Responder` and `G_Responder` return C `int`. Other C responders may still
+return `boolean`, whose definition in `dmc/src/doomtype.h` is conditional.
+- `tests/m_responder.rs` calls the menu responder directly. Its menu-back test
 leaves the menu open; the key-release test returns before examining menu state.
 `M_ClearMenus` is file-local and cannot be called directly by the Rust test.
-
-Within `G_Responder`, spy-mode and demo/title handling can return before the
+- `tests/g_responder.rs` calls the gameplay responder directly for key-release
+and mouse-input cases, using the test process's initial C state.
+- Within `G_Responder`, spy-mode and demo/title handling can return before the
 state-specific responders. Otherwise, in `GS_LEVEL`, it tries the HUD/chat,
 status-bar, and automap responders before general gameplay handling. In
 `GS_FINALE`, it tries `F_Responder`. Check each caller's control flow: a

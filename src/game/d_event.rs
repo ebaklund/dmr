@@ -1,3 +1,4 @@
+use crate::game::dispatch::dispatch_event;
 use crate::game::event::{Event, EventQueue};
 use std::cell::RefCell;
 use std::ffi::c_int;
@@ -27,8 +28,11 @@ extern "C" {
     #[link_name = "D_InitQuitEvent"]
     fn init_quit_event(event: *mut CEvent);
 
-    #[link_name = "D_DispatchEvent"]
-    fn dispatch_c_event(event: *mut CEvent);
+    #[link_name = "M_Responder"]
+    fn menu_respond(event: *mut CEvent) -> c_int;
+
+    #[link_name = "G_Responder"]
+    fn game_respond(event: *mut CEvent) -> c_int;
 }
 
 #[repr(C)]
@@ -282,7 +286,13 @@ pub extern "C" fn D_ProcessQueuedEvents() {
     let mut output = MaybeUninit::<CEvent>::uninit();
     let dispatch = |event| unsafe {
         write_c_event(event, output.as_mut_ptr());
-        dispatch_c_event(output.as_mut_ptr());
+        dispatch_event(
+            &mut output,
+            |output| menu_respond(output.as_mut_ptr()) != c_int::from(false),
+            |output| {
+                game_respond(output.as_mut_ptr());
+            },
+        );
     };
 
     process_queued_events(dispatch);

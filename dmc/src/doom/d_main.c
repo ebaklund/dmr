@@ -104,12 +104,6 @@ int show_diskicon = 1;
 
 char* nervewadfile = NULL;
 
-void D_DispatchEvent(event_t *event)
-{
-  if (!M_Responder(event))
-    G_Responder(event);
-}
-
 extern void D_ProcessQueuedEvents(void);
 
 //
