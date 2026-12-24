@@ -18,6 +18,7 @@
 
 #include "doomtype.h"
 #include "doomkeys.h"
+#include "i_input.h"
 
 #include "m_config.h"
 #include "m_misc.h"
@@ -107,9 +108,8 @@ int mousebuse = -1;
 int mousebmouselook = -1; // [crispy]
 int mousebreverse = -1; // [crispy]
 
-int mousebprevweapon = 4; // [crispy]
-int mousebnextweapon = 3; // [crispy]
-
+int mousebprevweapon = MOUSE_WHEEL_DOWN;
+int mousebnextweapon = MOUSE_WHEEL_UP;
 
 int key_message_refresh = KEY_ENTER;
 int key_pause = KEY_PAUSE;

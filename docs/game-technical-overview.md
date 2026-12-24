@@ -120,6 +120,15 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
 - `tests/keyboard_mapping.rs` tests localized-key selection, vanilla shifted
   mapping, and their C facades. It does not exercise the complete SDL-to-queue
   path or SDL modifier acquisition.
+- When mouse input is enabled and the window is focused, `I_GetEvent` forwards
+  wheel events to C `I_HandleMouseEvent`, which calls Rust's
+  `I_PostMouseWheelEvents`. Positive vertical movement selects the up button;
+  zero or negative movement selects down. Rust posts a press followed by a
+  release, preserving other button bits and clearing the selected bit even if
+  it was already set. C retains the resulting button state.
+- `tests/mouse_wheel.rs` tests the Rust facade and queue, including both
+  directions, zero movement, and an already-set wheel bit. It does not exercise
+  the C SDL caller.
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This observation does not enforce which thread may call the facades.
 - `DGame::main` activates an event queue before calling C `D_DoomMain`.

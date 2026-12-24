@@ -24,6 +24,16 @@
 
 #define MAX_MOUSE_BUTTONS 8
 
+enum
+{
+    MOUSE_WHEEL_UP = 3,
+    MOUSE_WHEEL_DOWN = 4
+};
+
+unsigned int I_PostMouseWheelEvents(
+    unsigned int buttons, int wheel_y, unsigned int up_mask, unsigned int down_mask)
+;
+
 extern float mouse_acceleration;
 extern int mouse_threshold;
 extern float mouse_acceleration_y; // [crispy]
