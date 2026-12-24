@@ -114,8 +114,12 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   mapping, `I_LocalizedKey` returns the translated key; otherwise it returns
   the layout key if it is ASCII, or NUL if it is not. Key-up uses the
   translated key and is likewise posted only when it is nonzero.
-- `tests/keyboard_mapping.rs` tests localized-key selection and the C facade;
-  it does not exercise the complete SDL-to-queue path.
+- When text input is enabled in vanilla mode, C `GetTypedChar` passes the
+  translated key and SDL Shift state to Rust's `I_VanillaTypedChar`. The Rust
+  mapping replaces the former C `shiftxform` table.
+- `tests/keyboard_mapping.rs` tests localized-key selection, vanilla shifted
+  mapping, and their C facades. It does not exercise the complete SDL-to-queue
+  path or SDL modifier acquisition.
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This observation does not enforce which thread may call the facades.
 - `DGame::main` activates an event queue before calling C `D_DoomMain`.

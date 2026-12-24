@@ -106,8 +106,10 @@ For events, the intended separation is:
 - `G_Responder` delegates mouse-motion scaling to `src/game/mouse.rs`;
   mouse state and the rest of the responder remain in C.
 - C `I_HandleKeyboardEvent` delegates localized-key selection to
-  `src/game/keyboard.rs`; `tests/keyboard_mapping.rs` contains focused tests
-  for the Rust function and its C facade.
+  `src/game/keyboard.rs`. C `GetTypedChar` delegates vanilla shifted-key
+  mapping there as well; the former C shift table has been removed.
+  `tests/keyboard_mapping.rs` contains focused tests for both mappings and
+  their C facades.
 - The old `D_ProcessQueuedEvents` C-ABI entry point has been removed.
 - Integration tests cover the posting facades, FIFO, a large burst,
   second-session rejection, and posting during queue processing.
@@ -124,8 +126,8 @@ For events, the intended separation is:
   `cargo test --test dispatch`, `cargo test --test d_event`,
   `cargo test --test mouse_motion`, `cargo test --test g_responder`,
   `cargo test --test keyboard_mapping`, a build, and an appropriate game run.
-  The reported `i32::from('\0')` compile error was corrected in the source;
-  subsequent build and test results have not been reported.
+  The last reported build failed because `I_LocalizedKey` was undeclared in C.
+  Its declaration is now present; subsequent results have not been reported.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
