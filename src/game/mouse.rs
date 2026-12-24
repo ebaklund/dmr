@@ -56,3 +56,22 @@ pub extern "C" fn I_PostMouseButtonEvent(buttons: c_uint, button: c_uint, on: c_
         None => buttons,
     }
 }
+
+pub fn accelerate_mouse(motion: i32, threshold: i32, factor: f32) -> i32 {
+    let excess = i64::from(motion).abs() - i64::from(threshold);
+    if excess <= 0 {
+        return motion;
+    }
+
+    let accelerated = (excess as f32 * factor + threshold as f32) as i32;
+    if motion < 0 {
+        accelerated.saturating_neg()
+    } else {
+        accelerated
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn I_AccelerateMouse(motion: c_int, threshold: c_int, factor: f32) -> c_int {
+    accelerate_mouse(motion, threshold, factor)
+}

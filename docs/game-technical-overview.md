@@ -137,6 +137,14 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   preservation of another button through the Rust facade and queue. It also
   tests rejection of an out-of-range index by the state-update function; it does
   not exercise C's SDL validation or translation.
+- `I_StartTic` polls SDL events before calling `I_ReadMouse` when mouse input
+  is enabled and the window is focused. `I_ReadMouse` skips a raw zero pair,
+  calls Rust's `I_AccelerateMouse` with each axis's C-owned threshold and
+  factor, negates Y, and posts one event with the current button mask.
+- `accelerate_mouse` subtracts the threshold before converting to `f32` and
+  truncates the result toward zero. `tests/mouse_acceleration.rs` exercises
+  the arithmetic, including single-precision rounding and saturation. It
+  does not exercise SDL polling, C's axis wiring, or event posting.
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This observation does not enforce which thread may call the facades.
 - `DGame::main` activates an event queue before calling C `D_DoomMain`.
@@ -189,6 +197,11 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   dispatch.
 - `joystick_event_preserves_buttons_and_axes` tests the C initializer without
   hardware, using button masks derived from the C control bindings.
+- In the current source, `I_InitJoystick` returns before opening a device:
+  the private `usejoystick` remains zero and `joystick_guid` remains empty.
+  Their configuration entries are unbound, and `I_BindJoystickVariables` is
+  declared but has no in-repository implementation or caller. The existing
+  event test does not exercise the joystick producer.
 - `HU_Responder` reads `data1` before checking the event type. Mouse and
   joystick button masks can therefore affect its modifier handling.
 - `M_Responder` consumes quit events before `G_Responder` is called, including

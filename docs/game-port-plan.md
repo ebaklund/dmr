@@ -112,6 +112,9 @@ For events, the intended separation is:
 - C validates and translates SDL mouse-button numbers, then delegates the
   button-state update and event posting to `src/game/mouse.rs`. C retains the
   resulting mask. `tests/mouse_button.rs` exercises the Rust facade and queue.
+- `I_ReadMouse` uses Rust's `accelerate_mouse` through `I_AccelerateMouse`
+  for both axes. The old C acceleration functions are gone. SDL acquisition,
+  Y reversal, and motion event posting remain in C.
 - C `I_HandleKeyboardEvent` delegates localized-key selection to
   `src/game/keyboard.rs`. C `GetTypedChar` delegates vanilla shifted-key
   mapping there as well; the former C shift table has been removed.
@@ -132,10 +135,11 @@ For events, the intended separation is:
 - Verify the queue, dispatch, mouse, and keyboard changes with
   `cargo test --test dispatch`, `cargo test --test d_event`,
   `cargo test --test mouse_motion`, `cargo test --test mouse_wheel`,
-  `cargo test --test mouse_button`, `cargo test --test g_responder`,
-  `cargo test --test keyboard_mapping`, a build, and an appropriate game run.
-  The last reported build failed because `I_LocalizedKey` was undeclared in C.
-  Its declaration is now present; subsequent results have not been reported.
+  `cargo test --test mouse_button`, `cargo test --test mouse_acceleration`,
+  `cargo test --test g_responder`, `cargo test --test keyboard_mapping`,
+  a build, and an appropriate game run. The last reported build failed
+  because `I_LocalizedKey` was undeclared in C. Its declaration is now
+  present; subsequent results have not been reported.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
@@ -146,6 +150,32 @@ For events, the intended separation is:
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.
+### Next package to investigate: mouse-motion event production
+
+1. Verify the acceleration port first. Run `cargo test --test mouse_acceleration`
+   and `cargo build` from the repository root after correcting the test filename.
+   Record the results; the arithmetic tests do not verify C's axis wiring.
+2. Move the conversion from one raw relative-motion sample to an optional
+   `Event::Mouse` into safe Rust, reusing `accelerate_mouse`. Keep SDL polling,
+   focus gating, the button mask, and the source of both axes' settings in C.
+   Pass the sample and settings by value. Replace `I_AccelerateMouse` rather
+   than adding a second facade alongside it. Leave the queue unchanged.
+3. Verify that a raw zero pair posts nothing, that a nonzero sample posts
+   exactly one event with the same mask, and that X and Y use distinct
+   settings with Y reversed. Keep the zero check before acceleration: a
+   nonzero raw sample still posts if its transformed deltas are both zero.
+   Use a hardware-free Rust test. Preserve the existing order: button and
+   wheel events are polled before the motion sample, then dispatch runs.
+4. Once C no longer calls `D_PostMouseEvent`, retire its C export and header
+   declaration. Check `src/game/mouse.rs` (button and wheel callers) and
+   `tests/d_event.rs` (the direct FFI call) before dropping the symbol. Use
+   typed Rust posting for the remaining callers. If this exceeds the motion
+   package's review budget, make it the immediate follow-up.
+
+Do not move SDL into Rust or migrate acceleration settings for this slice.
+`v_video.c` reads the horizontal settings for the mouse-speed display, and
+`M_Mouse` can normalize a negative vertical factor. Those are separate callers
+to account for before changing settings ownership.
 
 ## Cross-cutting issues to address separately
 

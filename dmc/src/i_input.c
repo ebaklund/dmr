@@ -284,42 +284,10 @@ void I_HandleMouseEvent(SDL_Event *sdlevent)
     }
 }
 
-static int AccelerateMouse(int val)
-{
-    if (val < 0)
-        return -AccelerateMouse(-val);
-
-    if (val > mouse_threshold)
-    {
-        return (int)((val - mouse_threshold) * mouse_acceleration + mouse_threshold);
-    }
-    else
-    {
-        return val;
-    }
-}
-
-// [crispy]
-static int AccelerateMouseY(int val)
-{
-    if (val < 0)
-        return -AccelerateMouseY(-val);
-
-    if (val > mouse_threshold_y)
-    {
-        return (int)((val - mouse_threshold_y) * mouse_acceleration_y + mouse_threshold_y);
-    }
-    else
-    {
-        return val;
-    }
-}
-
 //
 // Read the change in mouse state to generate mouse motion events
 //
-// This is to combine all mouse movement for a tic into one mouse
-// motion event.
+// This is to combine all mouse movement for a tic into one motion event.
 void I_ReadMouse(void)
 {
     int x, y;
@@ -328,7 +296,7 @@ void I_ReadMouse(void)
     if (x == 0 && y == 0)
         return;
 
-    x = AccelerateMouse(x);
-    y = -AccelerateMouseY(y);
+    x = I_AccelerateMouse(x, mouse_threshold, mouse_acceleration);
+    y = -I_AccelerateMouse(y, mouse_threshold_y, mouse_acceleration_y);
     D_PostMouseEvent(mouse_button_state, x, y);
 }

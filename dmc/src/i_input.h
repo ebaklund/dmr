@@ -35,6 +35,7 @@ unsigned int I_PostMouseWheelEvents(
 ;
 
 unsigned int I_PostMouseButtonEvent(unsigned int buttons, unsigned int button, int on);
+int I_AccelerateMouse(int motion, int threshold, float factor);
 
 extern float mouse_acceleration;
 extern int mouse_threshold;
