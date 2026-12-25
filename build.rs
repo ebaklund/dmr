@@ -24,13 +24,11 @@ fn main() {
         .static_flag(true)
         .include("/usr/include/SDL2")
         .include("dmc/src")
-        .include("dmc/pcsound")
         .include("dmc/textscreen")
         .include("dmc/opl")
         .files(c_files_in("./dmc/src"))
         .files(c_files_in("./dmc/src/doom"))
         .files(c_files_in("./dmc/opl"))
-        .files(c_files_in("./dmc/pcsound"))
         .compile("dmc");
 
     // https://doc.rust-lang.org/cargo/reference/build-scripts.html#rustc-link-arg

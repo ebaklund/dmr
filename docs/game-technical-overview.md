@@ -20,7 +20,7 @@ to follow the event from its producer through the resulting state change.
 
 - Rust application entry and C startup call: `src/app/app.rs`, `src/game/d_game.rs`.
 - C build configuration: `build.rs` compiles C files from `dmc/src`,
-  `dmc/src/doom`, `dmc/opl`, and `dmc/pcsound`. It also adds
+  `dmc/src/doom`, and `dmc/opl`. It also adds
   `dmc/textscreen` as an include directory.
 - Legacy game loop and event dispatch: `dmc/src/doom/d_main.c`.
 - Core state and deferred-action declarations: `dmc/src/doom/doomdef.h`.

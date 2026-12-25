@@ -69,7 +69,6 @@ static music_module_t *active_music_module;
 
 extern void I_InitTimidityConfig(void);
 extern sound_module_t sound_sdl_module;
-extern sound_module_t sound_pcsound_module;
 extern music_module_t music_opl_module;
 
 // For OPL module:
@@ -95,7 +94,6 @@ static int snd_mport = 0;
 static sound_module_t *sound_modules[] =
 {
     &sound_sdl_module,
-    &sound_pcsound_module,
     NULL,
 };
 
