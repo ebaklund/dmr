@@ -31,11 +31,14 @@ enum
 };
 
 unsigned int I_PostMouseWheelEvents(
-    unsigned int buttons, int wheel_y, unsigned int up_mask, unsigned int down_mask)
-;
+    unsigned int buttons, int wheel_y, unsigned int up_mask, unsigned int down_mask);
 
-unsigned int I_PostMouseButtonEvent(unsigned int buttons, unsigned int button, int on);
-int I_AccelerateMouse(int motion, int threshold, float factor);
+unsigned int I_PostMouseButtonEvent(
+    unsigned int buttons, unsigned int button, int on);
+
+void I_PostMouseMotionEvent(
+    unsigned int buttons, int x, int y,
+    int x_threshold, float x_factor, int y_threshold, float y_factor);
 
 extern float mouse_acceleration;
 extern int mouse_threshold;

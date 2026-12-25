@@ -1,4 +1,4 @@
-use dmr::sound::opl_queue::{OPL_Queue_Create, OPL_Queue_Destroy};
+use dmr::platform::sound::opl_queue::{OPL_Queue_Create, OPL_Queue_Destroy};
 use std::ffi::{c_char, c_int, c_uint, CStr};
 use std::process::Command;
 

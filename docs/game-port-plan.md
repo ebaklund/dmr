@@ -112,9 +112,12 @@ For events, the intended separation is:
 - C validates and translates SDL mouse-button numbers, then delegates the
   button-state update and event posting to `src/game/mouse.rs`. C retains the
   resulting mask. `tests/mouse_button.rs` exercises the Rust facade and queue.
-- `I_ReadMouse` uses Rust's `accelerate_mouse` through `I_AccelerateMouse`
-  for both axes. The old C acceleration functions are gone. SDL acquisition,
-  Y reversal, and motion event posting remain in C.
+- C `I_ReadMouse` passes the relative sample, button mask, and both axes'
+  settings to Rust's `I_PostMouseMotionEvent`. Rust accelerates the axes,
+  reverses Y, and posts the optional motion event. SDL acquisition and the
+  settings remain in C. `tests/mouse_motion_event.rs` tests the Rust facade
+  and queue, not the C or SDL path.
+
 - C `I_HandleKeyboardEvent` delegates localized-key selection to
   `src/game/keyboard.rs`. C `GetTypedChar` delegates vanilla shifted-key
   mapping there as well; the former C shift table has been removed.
@@ -135,11 +138,12 @@ For events, the intended separation is:
 - Verify the queue, dispatch, mouse, and keyboard changes with
   `cargo test --test dispatch`, `cargo test --test d_event`,
   `cargo test --test mouse_motion`, `cargo test --test mouse_wheel`,
-  `cargo test --test mouse_button`, `cargo test --test mouse_acceleration`,
-  `cargo test --test g_responder`, `cargo test --test keyboard_mapping`,
-  a build, and an appropriate game run. The last reported build failed
-  because `I_LocalizedKey` was undeclared in C. Its declaration is now
-  present; subsequent results have not been reported.
+  `cargo test --test mouse_button`, `cargo test --test mouse_motion_event`,
+  `cargo test --test mouse_acceleration`, `cargo test --test g_responder`,
+  `cargo test --test keyboard_mapping`, a build, and an appropriate game run.
+  First remove the trailing space from the acceleration test filename.
+  No successful build or test result has been reported after the recent
+  mouse declaration and platform module changes.
 - Assess the abort behavior of facade calls outside the active queue thread.
 - Preserve the C initializer contracts while C responders remain, especially
   the zeroed key-up fields. Avoid decoding uninitialized payloads or assuming
@@ -150,32 +154,20 @@ For events, the intended separation is:
 
 See [Queue and FFI boundary](game-technical-overview.md#queue-and-ffi-boundary)
 for the source observations behind these checks.
-### Next package to investigate: mouse-motion event production
+### Next work to investigate: mouse-motion validation and facade retirement
 
-1. Verify the acceleration port first. Run `cargo test --test mouse_acceleration`
-   and `cargo build` from the repository root after correcting the test filename.
-   Record the results; the arithmetic tests do not verify C's axis wiring.
-2. Move the conversion from one raw relative-motion sample to an optional
-   `Event::Mouse` into safe Rust, reusing `accelerate_mouse`. Keep SDL polling,
-   focus gating, the button mask, and the source of both axes' settings in C.
-   Pass the sample and settings by value. Replace `I_AccelerateMouse` rather
-   than adding a second facade alongside it. Leave the queue unchanged.
-3. Verify that a raw zero pair posts nothing, that a nonzero sample posts
-   exactly one event with the same mask, and that X and Y use distinct
-   settings with Y reversed. Keep the zero check before acceleration: a
-   nonzero raw sample still posts if its transformed deltas are both zero.
-   Use a hardware-free Rust test. Preserve the existing order: button and
-   wheel events are polled before the motion sample, then dispatch runs.
-4. Once C no longer calls `D_PostMouseEvent`, retire its C export and header
-   declaration. Check `src/game/mouse.rs` (button and wheel callers) and
-   `tests/d_event.rs` (the direct FFI call) before dropping the symbol. Use
-   typed Rust posting for the remaining callers. If this exceeds the motion
-   package's review budget, make it the immediate follow-up.
+- Remove the trailing space from the `tests/mouse_acceleration.rs` filename,
+  then run the acceleration and mouse-motion tests and a build.
+- Check C-to-Rust axis wiring and the SDL polling and focus path. The focused
+  Rust tests do not exercise those paths.
+- Investigate retiring `D_PostMouseEvent`: no C call remains in the current
+  source, but the Rust button and wheel facades and `tests/d_event.rs` still
+  call it. Migrate those callers before removing the export and declaration.
+  Keep `D_InitMouseEvent` while dispatch uses the C initializer.
 
-Do not move SDL into Rust or migrate acceleration settings for this slice.
+Keep SDL polling and acceleration-settings ownership separate from this work.
 `v_video.c` reads the horizontal settings for the mouse-speed display, and
-`M_Mouse` can normalize a negative vertical factor. Those are separate callers
-to account for before changing settings ownership.
+`M_Mouse` can normalize a negative vertical factor.
 
 ## Cross-cutting issues to address separately
 
@@ -187,15 +179,18 @@ These are source-observed issues or risks, not completed work packages:
   the callback's track data. The already-popped callback can then run with a
   freed track pointer. This is a source-observed possible use-after-free during
   song changes; it has not been reproduced by a test.
-- **OPL shutdown:** The queue destruction boundary now passes `void *` by
-  value, and the OPL-owned-audio shutdown branch resets `callback_queue` to
-  `NULL` after destroying it. `tests/opl_shudown.rs` contains queue and
-  OPL-owned-audio shutdown tests; their results are not yet known. Run the
-  normal test command and verify the shutdown path before relying on it.
-  When SDL_mixer was already open, shutdown does not destroy the queue.
-  Also investigate callback lifetime: initialization registers a post-mix
-  callback, while shutdown calls `Mix_HookMusic(NULL, NULL)` and destroys
-  the callback mutexes.
+- **OPL shutdown:** The queue destruction boundary passes `void *` by value,
+  and the OPL-owned-audio shutdown branch resets `callback_queue` to `NULL`
+  after destroying it. `tests/opl_shudown.rs` contains queue and shutdown
+  tests; their results are not yet known. When SDL_mixer was already open,
+  shutdown does not destroy the queue.
+- **OPL module linkage:** The last reported link failed on `OPL_Queue_Pop`.
+  The Rust implementation is now connected through `src/platform.rs` and
+  `src/platform/sound/mod.rs`, and the shutdown test uses the new path.
+  Build and test results after that change have not been reported.
+- **OPL callback lifetime:** Investigate shutdown separately: initialization
+  registers a post-mix callback, while shutdown calls
+  `Mix_HookMusic(NULL, NULL)` and destroys the callback mutexes.
 - **Bounding-box boundary:** `src/basics/m_bbox.rs` interprets C storage as
   `BBox`, but `BBox` in `src/basics/bbox.rs` has no explicit C representation.
   Check the C layout and initialization path before relying on this boundary.

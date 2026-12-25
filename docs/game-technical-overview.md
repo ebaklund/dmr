@@ -138,13 +138,17 @@ The diagram omits game-mode-specific progression and menu overlays. Verify any p
   tests rejection of an out-of-range index by the state-update function; it does
   not exercise C's SDL validation or translation.
 - `I_StartTic` polls SDL events before calling `I_ReadMouse` when mouse input
-  is enabled and the window is focused. `I_ReadMouse` skips a raw zero pair,
-  calls Rust's `I_AccelerateMouse` with each axis's C-owned threshold and
-  factor, negates Y, and posts one event with the current button mask.
+  is enabled and the window is focused. C passes the relative sample, current
+  button mask, and both axes' settings to Rust's `I_PostMouseMotionEvent`.
+  Rust skips a raw zero pair; otherwise it accelerates both axes, reverses Y
+  with saturation, and posts one event.
+- `tests/mouse_motion_event.rs` tests the Rust facade and queue, including
+  distinct axis settings and nonzero input transformed to zero. It does not
+  exercise SDL polling or C's axis wiring.
 - `accelerate_mouse` subtracts the threshold before converting to `f32` and
-  truncates the result toward zero. `tests/mouse_acceleration.rs` exercises
-  the arithmetic, including single-precision rounding and saturation. It
-  does not exercise SDL polling, C's axis wiring, or event posting.
+  truncates the result toward zero. Its tests are in a file named
+  `tests/mouse_acceleration.rs` followed by a trailing U+0020 space. Rename
+  the file before relying on normal Cargo test discovery.
 - No concurrent queue caller was found in the traced game and audio callback
   paths. This observation does not enforce which thread may call the facades.
 - `DGame::main` activates an event queue before calling C `D_DoomMain`.

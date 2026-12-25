@@ -235,6 +235,10 @@ fn with_active_queue<R>(operation: impl FnOnce(&mut EventQueue) -> R) -> R {
     })
 }
 
+pub(crate) fn post_event(event: Event) {
+    with_active_queue(|queue| queue.push_back(event));
+}
+
 #[no_mangle]
 pub extern "C" fn D_PostKeyDownEvent(key: c_int, localized_key: c_int, typed_char: c_int) {
     let event = Event::KeyDown {

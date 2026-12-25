@@ -293,10 +293,7 @@ void I_ReadMouse(void)
     int x, y;
     SDL_GetRelativeMouseState(&x, &y);
 
-    if (x == 0 && y == 0)
-        return;
-
-    x = I_AccelerateMouse(x, mouse_threshold, mouse_acceleration);
-    y = -I_AccelerateMouse(y, mouse_threshold_y, mouse_acceleration_y);
-    D_PostMouseEvent(mouse_button_state, x, y);
+    I_PostMouseMotionEvent(
+        mouse_button_state, x, y, mouse_threshold, mouse_acceleration,
+        mouse_threshold_y, mouse_acceleration_y);
 }

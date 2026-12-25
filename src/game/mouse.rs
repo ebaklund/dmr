@@ -1,3 +1,5 @@
+use crate::game::d_event::post_event;
+use crate::game::event::Event;
 use std::ffi::{c_int, c_uint};
 
 pub const DISABLED_MOUSE_SENSITIVITY: i32 = 0;
@@ -71,7 +73,48 @@ pub fn accelerate_mouse(motion: i32, threshold: i32, factor: f32) -> i32 {
     }
 }
 
+pub struct AxisAcceleration {
+    pub threshold: i32,
+    pub factor: f32,
+}
+
+pub fn mouse_motion_event(
+    buttons: i32,
+    motion: (i32, i32),
+    x_axis: AxisAcceleration,
+    y_axis: AxisAcceleration,
+) -> Option<Event> {
+    if motion == (0, 0) {
+        return None;
+    }
+
+    Some(Event::Mouse {
+        buttons,
+        x: accelerate_mouse(motion.0, x_axis.threshold, x_axis.factor),
+        y: accelerate_mouse(motion.1, y_axis.threshold, y_axis.factor).saturating_neg(),
+    })
+}
+
 #[no_mangle]
-pub extern "C" fn I_AccelerateMouse(motion: c_int, threshold: c_int, factor: f32) -> c_int {
-    accelerate_mouse(motion, threshold, factor)
+pub extern "C" fn I_PostMouseMotionEvent(
+    buttons: c_uint,
+    x: c_int,
+    y: c_int,
+    x_threshold: c_int,
+    x_factor: f32,
+    y_threshold: c_int,
+    y_factor: f32,
+) {
+    let x_axis = AxisAcceleration {
+        threshold: x_threshold,
+        factor: x_factor,
+    };
+    let y_axis = AxisAcceleration {
+        threshold: y_threshold,
+        factor: y_factor,
+    };
+
+    if let Some(event) = mouse_motion_event(buttons as i32, (x, y), x_axis, y_axis) {
+        post_event(event);
+    }
 }
