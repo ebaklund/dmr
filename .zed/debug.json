@@ -12,6 +12,9 @@
       "--iwad",
       "doom-wad-shareware-1.9.fixed/doom1.wad"
     ],
+    "env": {
+      "DOOM_SHOW_CURSOR": "1"
+    },
     "sourceLanguages": ["rust"]
   }
 ]

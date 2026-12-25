@@ -63,11 +63,6 @@ int snd_sfxdevice = SNDDEVICE_SB;
 static sound_module_t *sound_module;
 static music_module_t *music_module;
 
-// If true, the music pack module was successfully initialized.
-static boolean music_packs_active = false;
-
-// This is either equal to music_module or &music_pack_module,
-// depending on whether the current track is substituted.
 static music_module_t *active_music_module;
 
 // Sound modules
@@ -76,7 +71,6 @@ extern void I_InitTimidityConfig(void);
 extern sound_module_t sound_sdl_module;
 extern sound_module_t sound_pcsound_module;
 extern music_module_t music_opl_module;
-extern music_module_t music_pack_module;
 
 // For OPL module:
 
@@ -85,7 +79,6 @@ extern int opl_io_port;
 
 // For native music module:
 
-extern char *music_pack_path;
 char *timidity_cfg_path = "";
 
 // DOS-specific options: These are unused but should be maintained
@@ -240,12 +233,6 @@ void I_InitSound(boolean use_sfx_prefix)
             InitMusicModule();
             active_music_module = music_module;
         }
-
-        // We may also have substitute MIDIs we can load.
-        if (!nomusicpacks && music_module != NULL)
-        {
-            music_packs_active = music_pack_module.Init();
-        }
     }
     // [crispy] print the SDL audio backend
     {
@@ -262,10 +249,7 @@ void I_ShutdownSound(void)
         sound_module->Shutdown();
     }
 
-    if (music_packs_active)
-    {
-        music_pack_module.Shutdown();
-    }
+
 
     if (music_module != NULL)
     {
@@ -404,22 +388,6 @@ void I_ResumeSong(void)
 
 void *I_RegisterSong(void *data, int len)
 {
-    // If the music pack module is active, check to see if there is a
-    // valid substitution for this track. If there is, we set the
-    // active_music_module pointer to the music pack module for the
-    // duration of this particular track.
-    if (music_packs_active)
-    {
-        void *handle;
-
-        handle = music_pack_module.RegisterSong(data, len);
-        if (handle != NULL)
-        {
-            active_music_module = &music_pack_module;
-            return handle;
-        }
-    }
-
     // No substitution for this track, so use the main module.
     active_music_module = music_module;
     if (active_music_module != NULL)
