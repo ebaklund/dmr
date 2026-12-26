@@ -29,7 +29,6 @@
 #include "deh_str.h"
 #include "doomtype.h"
 #include "i_input.h"
-#include "i_joystick.h"
 #include "i_system.h"
 #include "i_timer.h"
 #include "i_video.h"
@@ -192,9 +191,6 @@ static unsigned int last_resize_time;
 // Gamma correction level to use
 
 int usegamma = 0;
-
-// Joystick/gamepad hysteresis
-unsigned int joywait = 0;
 
 static boolean MouseShouldBeGrabbed()
 {
@@ -483,11 +479,6 @@ void I_StartTic (void)
     if (usemouse && !nomouse && window_focused)
     {
         I_ReadMouse();
-    }
-
-    if (joywait < I_GetTime())
-    {
-        I_UpdateJoystick();
     }
 }
 

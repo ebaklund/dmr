@@ -52,7 +52,6 @@
 #include "m_misc.h"
 
 #include "i_input.h"
-#include "i_joystick.h"
 #include "i_system.h"
 #include "i_timer.h"
 #include "i_video.h"
@@ -1225,7 +1224,6 @@ void D_DoomMain(char* iwadfile)
   DEH_printf("I_Init: Setting up machine state.\n");
   I_CheckIsScreensaver();
   I_InitTimer();
-  I_InitJoystick();
   I_InitSound(true);
   I_InitMusic();
 
